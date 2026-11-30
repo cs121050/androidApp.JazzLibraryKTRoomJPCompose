@@ -6,6 +6,8 @@ data class FilterPath(
     val entityId: Int,
     val entityName: String
 ) {
+
+
     // ✅ BUSINESS LOGIC in domain class methods
     val categoryName: String
         get() = when (categoryId) {
@@ -37,6 +39,18 @@ data class FilterPath(
         fun getCategoryName(categoryId: Int): String {
             return CATEGORIES.find { it.first == categoryId }?.second ?: "Unknown"
         }
+
+        fun normalizeFilterPath(filters: List<FilterPath>): List<FilterPath> {
+            val searchFilters = filters.filter {
+                it.categoryId == CATEGORY_SEARCH
+            }
+
+            val otherFilters = filters.filterNot {
+                it.categoryId == CATEGORY_SEARCH
+            }
+
+            return searchFilters + otherFilters
+        }
     }
 
     // For easy comparison and UI operations
@@ -44,4 +58,6 @@ data class FilterPath(
     fun isSameEntity(other: FilterPath): Boolean = this.categoryId == other.categoryId && this.entityId == other.entityId
 
     override fun toString(): String = displayInfo
+
+
 }

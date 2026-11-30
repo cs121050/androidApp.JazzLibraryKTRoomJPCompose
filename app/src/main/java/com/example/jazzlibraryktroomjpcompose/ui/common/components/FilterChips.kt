@@ -34,6 +34,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.jazzlibraryktroomjpcompose.domain.models.FilterPath
 import com.example.jazzlibraryktroomjpcompose.ui.theme.Dimens
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalDensity
+
 
 @Composable
 fun FilterPathChip(
@@ -46,6 +53,8 @@ fun FilterPathChip(
     } else {
         MaterialTheme.colorScheme.surfaceVariant
     }
+
+
 
     val textColor = if (isSelected) {
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -97,13 +106,42 @@ fun SearchChip(
     text: String,
     onClick: () -> Unit
 ) {
-    val backgroundColor = MaterialTheme.colorScheme.surfaceVariant
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current.density
+
+    LaunchedEffect(text, density) {
+        delay(150)
+        val overflow = scrollState.maxValue
+        if (overflow <= 0) return@LaunchedEffect
+
+        // Keep speed constant; longer overflow takes proportionally longer.
+        val durationMillis = (overflow / density / 30f * 1_000).toInt().coerceAtLeast(1)
+
+        scrollState.scrollTo(0)
+
+        while (true) {
+            delay(1_500)
+            scrollState.animateScrollTo(
+                value = overflow,
+                animationSpec = tween(
+                    durationMillis = durationMillis,
+                    easing = LinearEasing
+                )
+            )
+            delay(3_000)
+            scrollState.scrollTo(0)
+        }
+    }
+
+    val backgroundColor =
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = Color.Transparent
 
     Box(
         modifier = Modifier
-            .wrapContentWidth()
+            .width(190.dp)
+            .height(Dimens.pathChipHeight)
             .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
             .background(backgroundColor)
             .clickable { onClick() }
@@ -115,10 +153,9 @@ fun SearchChip(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(
-                horizontal = Dimens.chiptextHorizontalPadding,
-                vertical = 6.dp
-            )
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = Dimens.chiptextHorizontalPadding)
         ) {
             Icon(
                 Icons.Default.Search,
@@ -126,13 +163,21 @@ fun SearchChip(
                 modifier = Modifier.size(16.dp),
                 tint = textColor
             )
-            Text(
-                text = text,
-                color = textColor,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(scrollState, enabled = false),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = text,
+                    color = textColor,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
