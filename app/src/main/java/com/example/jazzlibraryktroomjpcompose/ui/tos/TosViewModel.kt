@@ -17,11 +17,11 @@ class TosViewModel @Inject constructor(
     private val tosPolicyManager: TosPolicyManager
 ) : ViewModel() {
 
-    val isTosAccepted: StateFlow<Boolean> = tosPolicyManager.isTosAccepted
+    val isTosAccepted: StateFlow<Boolean?> = tosPolicyManager.isTosAccepted
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
+            started = SharingStarted.Eagerly,
+            initialValue = null
         )
 
     val isPrivacyPolicyAccepted: StateFlow<Boolean> = tosPolicyManager.isPrivacyPolicyAccepted
@@ -38,10 +38,8 @@ class TosViewModel @Inject constructor(
             initialValue = false
         )
 
-    fun acceptAllPolicies() {
-        viewModelScope.launch {
-            tosPolicyManager.acceptAllPolicies()
-        }
+    suspend fun acceptAllPolicies() {
+        tosPolicyManager.acceptAllPolicies()
     }
 
     fun rejectPolicies() {
