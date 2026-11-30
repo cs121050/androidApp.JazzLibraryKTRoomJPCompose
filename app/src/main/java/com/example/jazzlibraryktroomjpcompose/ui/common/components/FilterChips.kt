@@ -46,7 +46,8 @@ import androidx.compose.ui.platform.LocalDensity
 fun FilterPathChip(
     text: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val backgroundColor = if (isSelected) {
         MaterialTheme.colorScheme.primaryContainer
@@ -72,7 +73,7 @@ fun FilterPathChip(
     val borderWidth = if (isSelected) 1.dp else 1.dp
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .wrapContentWidth()
             .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
             .background(backgroundColor)
@@ -104,7 +105,8 @@ fun FilterPathChip(
 @Composable
 fun SearchChip(
     text: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current.density
@@ -139,7 +141,7 @@ fun SearchChip(
     val borderColor = Color.Transparent
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .width(190.dp)
             .height(Dimens.pathChipHeight)
             .clip(RoundedCornerShape(Dimens.chipRoundedCorner))

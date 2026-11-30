@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -49,10 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.jazzlibraryktroomjpcompose.domain.models.FilterPath
 import com.example.jazzlibraryktroomjpcompose.domain.models.Video
 import com.example.jazzlibraryktroomjpcompose.presentation.player.PlayerStableState
 import com.example.jazzlibraryktroomjpcompose.presentation.player.PlayerViewModel
 import com.example.jazzlibraryktroomjpcompose.ui.common.components.FilterPathChip
+import com.example.jazzlibraryktroomjpcompose.ui.common.components.SearchChip
 import com.example.jazzlibraryktroomjpcompose.ui.common.player.PlayerCardVisibilityMonitor
 import com.example.jazzlibraryktroomjpcompose.ui.common.util.extractYouTubeVideoId
 import com.example.jazzlibraryktroomjpcompose.ui.common.util.formatDate
@@ -74,6 +77,8 @@ fun HistoryContent(
     val playerUiState by playerViewModel.stableState.collectAsState()
     val currentPlayingDbId by playerViewModel.currentVideoDbIdState.collectAsState()
     val isPlayerVisible by viewModel.isPlayerVisible.collectAsState()
+
+    val currentFilterPathId by viewModel.currentFilterPathId.collectAsState()
 
     // Load data when this screen appears
     LaunchedEffect(Unit) {
@@ -147,6 +152,7 @@ fun HistoryContent(
                     HistoryCard(
                         item = historyItem,
                         currentPlayingDbId = currentPlayingDbId,
+                        currentFilterPathId = currentFilterPathId,
                         isPlayerVisible = isPlayerVisible,
                         onFilterPathClick = {
                             // Restore this filter path
@@ -193,8 +199,11 @@ fun HistoryCard(
     isPlayerVisible: Boolean,
     currentPlayingDbId: Int?,
     onFilterPathClick: () -> Unit,
+    currentFilterPathId: Int?,
     onVideoClick: (Video) -> Unit
 ) {
+    val isCurrentFilterPath = item.filterPathId == currentFilterPathId
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -206,6 +215,13 @@ fun HistoryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(
+                        color = if (isCurrentFilterPath) {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        } else {
+                            Color.Transparent
+                        }
+                    )
                     .clickable { onFilterPathClick() }
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -233,11 +249,26 @@ fun HistoryCard(
                     }
                 } else {
                     item.filterPaths.forEach { filter ->
-                        FilterPathChip(
-                            text = filter.entityName,
-                            isSelected = false,
-                            onClick = { /* handled by parent row click */ }
-                        )
+                        if (filter.categoryId == FilterPath.CATEGORY_SEARCH) {
+                            SearchChip(
+                                text = filter.entityName,
+                                onClick = onFilterPathClick,
+                                modifier = Modifier.shadow(
+                                    elevation = 0.dp,
+                                    shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                )
+                            )
+                        } else {
+                            FilterPathChip(
+                                text = filter.entityName,
+                                isSelected = false,
+                                onClick = onFilterPathClick,
+                                modifier = Modifier.shadow(
+                                    elevation = 0.dp,
+                                    shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                )
+                            )
+                        }
                     }
                 }
             }
