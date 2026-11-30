@@ -3,6 +3,7 @@ package com.example.jazzlibraryktroomjpcompose.data.local.db.daos
 import androidx.room.*
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.SearchHistoryRoomEntity
 import kotlinx.coroutines.flow.Flow
+import androidx.room.Transaction
 
 @Dao
 interface SearchHistoryDao {
@@ -41,4 +42,14 @@ interface SearchHistoryDao {
     @Query("DELETE FROM search_history")
     suspend fun deleteAll()
 
+    @Query(
+        " DELETE FROM search_history WHERE LOWER(TRIM(query)) = LOWER(TRIM(:query)) AND mode = :mode"
+    )
+    suspend fun deleteByQueryAndMode(query: String, mode: Int)
+
+    @Transaction
+    suspend fun replaceByQueryAndMode(entry: SearchHistoryRoomEntity) {
+        deleteByQueryAndMode(entry.query, entry.mode)
+        insert(entry)
+    }
 }
