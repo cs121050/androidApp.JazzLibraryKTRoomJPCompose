@@ -205,7 +205,7 @@ fun AdaptivePageIndicator(
     currentPage: Int,
     onPageSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    maxDots: Int = 12
+    maxDots: Int = 28
 ) {
     if (pageCount <= 1) return
 
