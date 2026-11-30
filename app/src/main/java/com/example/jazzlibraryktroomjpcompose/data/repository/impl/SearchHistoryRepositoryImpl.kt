@@ -16,7 +16,7 @@ class SearchHistoryRepositoryImpl @Inject constructor(
         database.searchHistoryDao().getAll()
 
     override suspend fun insertSearchHistory(entry: SearchHistoryRoomEntity) =
-        database.searchHistoryDao().insert(entry)
+        database.searchHistoryDao().replaceByQueryAndMode(entry)
 
     override suspend fun deleteSearchHistory(entry: SearchHistoryRoomEntity) =
         database.searchHistoryDao().delete(entry)
@@ -29,6 +29,6 @@ class SearchHistoryRepositoryImpl @Inject constructor(
 
     override fun getByFilterPathId(filterPathId: Int): Flow<List<SearchHistoryRoomEntity>> =
         database.searchHistoryDao().getByFilterPathId(filterPathId)
-    
+
     
 }

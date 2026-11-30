@@ -78,20 +78,29 @@ fun SmartSearchBar(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val allArtists = uiState.availableArtists
-    //val allAlbums = uiState.filteredAlbums
     val allVideos = if (filterState.currentFilterPath.isEmpty())
         uiState.videos else uiState.filteredVideos
 
-    // Compute autocomplete items – NO LIMIT, shows all matching video titles
-    val autocompleteItems = remember(text, mode, allVideos, allArtists){//}, allAlbums) {
+    val autocompleteItems = remember(text, mode, allVideos, allArtists) {
         if (text.isBlank()) return@remember emptyList()
         val lowerText = text.lowercase()
         when (mode) {
             0 -> allVideos.filter { it.name.contains(lowerText, ignoreCase = true) }.map { it.name }
             1 -> allArtists.filter { it.fullName.contains(lowerText, ignoreCase = true) }.map { it.fullName }
-            //2 -> allAlbums.filter { it.title.contains(lowerText, ignoreCase = true) }.map { it.title }
             else -> emptyList()
         }
+    }
+
+    // Add this here, before the LaunchedEffect and before the dropdown UI:
+    val historyToShow = when (mode) {
+        0 -> searchHistory.filter { entry ->
+            entry.mode == 0 &&
+                    entry.isMedia == 1 &&
+                    allVideos.any { video ->
+                        video.name.equals(entry.query, ignoreCase = true)
+                    }
+        }
+        else -> searchHistory.filter { it.mode == mode }
     }
 
     // Decide what to show: autocomplete or history
@@ -273,7 +282,7 @@ fun SmartSearchBar(
             )
 
             // Dropdown: show autocomplete OR history
-            if (showSuggestions && (showAutocomplete || searchHistory.isNotEmpty())) {
+            if (showSuggestions && (showAutocomplete || historyToShow.isNotEmpty())) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -303,7 +312,17 @@ fun SmartSearchBar(
                             }
                         }
                 ) {
-                    val historyToShow = searchHistory.filter { it.mode == mode }
+                    val historyToShow = when (mode) {
+                        0 -> searchHistory.filter { entry ->
+                            entry.mode == 0 &&
+                                    entry.isMedia == 1 &&
+                                    allVideos.any { video ->
+                                        video.name.equals(entry.query, ignoreCase = true)
+                                    }
+                        }
+
+                        else -> searchHistory.filter { it.mode == mode }
+                    }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -330,6 +349,8 @@ fun SmartSearchBar(
                                             // Immediate filter/search (like autocomplete)
                                             performSearch(entry.query, entry.mode, 1)
                                         } else {
+
+
                                             // Fill the search bar (no auto-search)
                                             text = entry.query
                                             mode = entry.mode
