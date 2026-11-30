@@ -575,7 +575,9 @@ class MainViewModel @Inject constructor(
             val latestMeta = filterPathRepository.getLatestFilterPathWithMeta()
             Log.d("FilterDebug", "loadFilterPath: latestMeta=$latestMeta")
             if (latestMeta != null) {
-                val enriched = enrichFilterPathNames(latestMeta.filters)
+                val enriched = FilterPath.normalizeFilterPath(
+                    enrichFilterPathNames(latestMeta.filters)
+                )
                 Log.d("FilterDebug", "Setting _currentFilterPath to $enriched")
                 _currentFilterPath.value = enriched
                 currentStateTimestamp = latestMeta.timestamp
@@ -594,6 +596,17 @@ class MainViewModel @Inject constructor(
 
     // Replace filterManager with filterOrchestrator and adapt types
     private fun applyFiltersFromPath(filterPaths: List<FilterPath>) {
+
+        val normalizedPath = FilterPath.normalizeFilterPath(filterPaths)
+
+        _currentFilterPath.value = normalizedPath
+        _filterState.update {
+            it.copy(
+                currentFilterPath = normalizedPath,
+                isFiltering = true
+            )
+        }
+
         Log.d("FilterDebug", "applyFiltersFromPath called with filterPaths=$filterPaths")
         // Cancel previous job to avoid multiple collectors
         filterJob?.cancel()
@@ -601,7 +614,7 @@ class MainViewModel @Inject constructor(
             _filterState.update { it.copy(isFiltering = true) }
             Log.d("FilterDebug", "Starting filterJob, collecting filtered data flow")
             combine(
-                filterOrchestrator.getFilteredDataFlow(filterPaths),  // was filterManager
+                filterOrchestrator.getFilteredDataFlow(normalizedPath),  // was filterManager
                 settingsRepository.randomiseVideoList,
                 refreshTrigger
             ) { filteredData, shouldRandomise, _ ->
@@ -638,7 +651,7 @@ class MainViewModel @Inject constructor(
 
                 _filterState.update { filterState ->
                     filterState.copy(
-                        currentFilterPath = filteredData.filterPath,
+                        currentFilterPath = normalizedPath,
                         isFiltering = false
                     )
                 }
@@ -652,7 +665,15 @@ class MainViewModel @Inject constructor(
             Log.d("MainViewModel", "Before: currentPath = $currentPath")
             Log.d("MainViewModel", "handleChipSelection: category=$categoryId, entity=$entityId, name=$entityName, selected=$isSelected")
 
-            val newPath = filterOrchestrator.handleChipSelection(currentPath, categoryId, entityId, entityName, isSelected)
+            val newPath = FilterPath.normalizeFilterPath(
+                filterOrchestrator.handleChipSelection(
+                    currentPath,
+                    categoryId,
+                    entityId,
+                    entityName,
+                    isSelected
+                )
+            )
             Log.d("MainViewModel", "After orchestrator: newPath = $newPath")
 
             if (newPath == currentPath) return@launch
@@ -677,9 +698,7 @@ class MainViewModel @Inject constructor(
             }
 
             // Update UI state
-            _currentFilterPath.value = newPath
             applyFiltersFromPath(newPath)
-            _filterState.update { it.copy(currentFilterPath = newPath) }
 
 
             // Refresh history
@@ -791,13 +810,13 @@ class MainViewModel @Inject constructor(
     private fun restoreHistoryState(entry: FilterPathRoomEntity) {
         viewModelScope.launch {
             val filterList = FilterPathMapper.toDomain(entry)
-            val enrichedList = enrichFilterPathNames(filterList)
-            _currentFilterPath.value = enrichedList
+            val normalizedList = FilterPath.normalizeFilterPath(
+                enrichFilterPathNames(filterList)
+            )
+
             _currentFilterPathId.value = entry.id
             currentStateTimestamp = entry.timestamp
-
-            applyFiltersFromPath(enrichedList)
-            _filterState.update { it.copy(currentFilterPath = enrichedList) }
+            applyFiltersFromPath(normalizedList)
         }
     }
 
@@ -816,7 +835,9 @@ class MainViewModel @Inject constructor(
                 val first = entries.first()
                 // Deserialize the serialized filter list and enrich names (uses repositories internally)
                 val filterPaths = FilterPathMapper.deserialize(first.serialNumber)
-                val enrichedPaths = enrichFilterPathNames(filterPaths)
+                val enrichedPaths = FilterPath.normalizeFilterPath(
+                    enrichFilterPathNames(filterPaths)
+                )
 
                 // Collect videos associated with this filter path (distinct by videoId)
                 val videos = entries
@@ -983,8 +1004,10 @@ class MainViewModel @Inject constructor(
         }
 
         for ((pathId, timestamp, serialNumber) in olderPaths) {
-            val path = enrichFilterPathNames(
-                FilterPathMapper.deserialize(serialNumber)
+            val path = FilterPath.normalizeFilterPath(
+                enrichFilterPathNames(
+                    FilterPathMapper.deserialize(serialNumber)
+                )
             )
 
             // Check the candidate before changing the displayed filter path.

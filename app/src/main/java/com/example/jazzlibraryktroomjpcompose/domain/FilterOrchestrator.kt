@@ -28,22 +28,24 @@ class FilterOrchestrator @Inject constructor(
     ): List<FilterPath> {
         // Special case: SEARCH chip
         if (selectedCategoryId == FilterPath.CATEGORY_SEARCH) {
-            return if (isSelected) {
-                // Replace: remove any existing search chip, then add the new one
-                val filteredPath = currentFilterPath.filterNot { it.categoryId == FilterPath.CATEGORY_SEARCH }
+            val result = if (isSelected) {
+                val filteredPath = currentFilterPath.filterNot {
+                    it.categoryId == FilterPath.CATEGORY_SEARCH
+                }
                 filteredPath + FilterPath(
                     categoryId = selectedCategoryId,
                     entityId = selectedEntityId,
                     entityName = selectedEntityName
                 )
             } else {
-                // Deselection: remove the specific search chip (match category, entityId, and entityName)
                 currentFilterPath.filterNot {
                     it.categoryId == selectedCategoryId &&
                             it.entityId == selectedEntityId &&
                             it.entityName == selectedEntityName
                 }
             }
+
+            return result.withSearchChipFirst()
         }
 
         // Original logic for other categories (no change needed)
@@ -110,7 +112,7 @@ class FilterOrchestrator @Inject constructor(
                 }
             }
         }
-        return result.distinctBy { it.categoryId }
+        return result.withSearchChipFirst()
     }
 
     suspend fun handleChipDeselection(
@@ -137,4 +139,17 @@ class FilterOrchestrator @Inject constructor(
         }
         return result.distinctBy { it.categoryId }
     }
+
+    private fun List<FilterPath>.withSearchChipFirst(): List<FilterPath> {
+        val distinctPath = distinctBy { it.categoryId }
+        val searchChips = distinctPath.filter {
+            it.categoryId == FilterPath.CATEGORY_SEARCH
+        }
+        val otherFilters = distinctPath.filterNot {
+            it.categoryId == FilterPath.CATEGORY_SEARCH
+        }
+        return searchChips + otherFilters
+    }
+
+
 }
