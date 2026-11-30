@@ -231,7 +231,7 @@ fun SmartSearchBar(
                             onExpandToolbar()
                         }
                     },
-                placeholder = { Text("Search videos, artists, albums...") },
+                placeholder = { Text("Search videos or artists...") },
                 leadingIcon = {
                     if (isFocused) {
                         IconButton(onClick = { mode = (mode + 1) % 2 }) {
