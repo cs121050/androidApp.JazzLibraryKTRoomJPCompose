@@ -112,8 +112,7 @@
     import android.content.ActivityNotFoundException
     import android.content.Intent
     import android.net.Uri
-
-
+    import androidx.compose.ui.draw.shadow
 
 
     enum class AlbumGridTab { MAIN, FEATURED }
@@ -722,6 +721,16 @@
                                         .size(width = 300.dp, height = 200.dp)
                                         .align(Alignment.BottomEnd)
                                         .then(miniCardDragModifier)   // before graphicsLayer on purpose
+                                        .shadow(
+                                            elevation = 12.dp,
+                                            shape = AbsoluteRoundedCornerShape(
+                                                topLeft = 0.dp,
+                                                topRight = 12.dp,
+                                                bottomRight = 12.dp,
+                                                bottomLeft = 0.dp
+                                            ),
+                                            clip = false
+                                        )
                                         .graphicsLayer {
                                             translationX = miniPlayerDragOffset.x
                                             translationY = miniPlayerDragOffset.y
@@ -772,9 +781,6 @@
                                         } else {
                                             Color.Transparent
                                         }
-                                    ),
-                                    elevation = CardDefaults.cardElevation(
-                                        defaultElevation = if (isMiniPlayer) 4.dp else 0.dp
                                     )
                                 ) {
                                     Row(
