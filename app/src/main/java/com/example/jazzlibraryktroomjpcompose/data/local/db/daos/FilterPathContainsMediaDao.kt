@@ -21,4 +21,22 @@ interface FilterPathContainsMediaDao {
 
     @Query("DELETE FROM filter_path_contains_media")
     suspend fun deleteAll()
+
+    @Query("SELECT EXISTS(SELECT 1 FROM filter_path WHERE id = :filterPathId)")
+    suspend fun filterPathExists(filterPathId: Int): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM videos WHERE video_id = :videoId)")
+    suspend fun videoExists(videoId: Int): Boolean
+
+    @Transaction
+    suspend fun insertIfParentsExist(entry: FilterPathContainsMediaRoomEntity): Boolean {
+        if (!filterPathExists(entry.filterPathId)) return false
+
+        val videoId = entry.videoId
+        if (videoId != null && !videoExists(videoId)) return false
+
+        insert(entry)
+        return true
+    }
+
 }
