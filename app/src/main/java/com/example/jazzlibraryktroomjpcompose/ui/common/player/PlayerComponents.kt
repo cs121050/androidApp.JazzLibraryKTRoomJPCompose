@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.jazzlibraryktroomjpcompose.presentation.player.PlayerViewModel
 
+private const val PLAYER_CARD_MIN_VISIBLE_FRACTION = 0.2f
+
 @Composable
 fun FullscreenControlsColumn(
     onClose: () -> Unit,
@@ -96,19 +98,27 @@ fun PlayerCardVisibilityMonitor(
     playerViewModel: PlayerViewModel
 ) {
     LaunchedEffect(listState, activeCardId) {
-        Log.d("VisibilityMonitor", "🚀 Monitor started. activeCardId = $activeCardId")
-
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo }
-            .collect { visibleItems ->
-                val visibleKeys = visibleItems.map { it.key.toString() }
-                val isVisible = activeCardId != null && visibleKeys.contains(activeCardId)
-
-                // Log current player state (without referencing missing isCardVisible)
-                val currentUiState = playerViewModel.uiState.value
-                Log.d("VisibilityMonitor", "🎮 Player state: isVisible=${currentUiState.isVisible}, isInMiniMode=${currentUiState.isInMiniMode}, activeCardId=${currentUiState.activeCardId}")
-
-                // Always call ViewModel method – it internally checks if visibility changed
-                playerViewModel.onCardVisibilityChanged(isVisible)
+        snapshotFlow {
+            val layoutInfo = listState.layoutInfo
+            val activeItem = activeCardId?.let { cardId ->
+                layoutInfo.visibleItemsInfo.firstOrNull {
+                    it.key.toString() == cardId
+                }
             }
+
+            val visiblePixels = activeItem?.let { item ->
+                (
+                        minOf(item.offset + item.size, layoutInfo.viewportEndOffset) -
+                                maxOf(item.offset, layoutInfo.viewportStartOffset)
+                        ).coerceAtLeast(0)
+            } ?: 0
+
+            activeItem != null &&
+                    activeItem.size > 0 &&
+                    visiblePixels.toFloat() / activeItem.size >
+                    PLAYER_CARD_MIN_VISIBLE_FRACTION
+        }.collect { isVisible ->
+            playerViewModel.onCardVisibilityChanged(isVisible)
+        }
     }
 }
