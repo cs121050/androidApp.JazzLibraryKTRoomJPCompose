@@ -65,7 +65,7 @@ fun TabText(
 ) {
     val countAlpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(500.milliseconds)
+        delay(700.milliseconds)
         countAlpha.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 2000)
@@ -138,8 +138,11 @@ fun VideoStatsRow(
     val videos = if (filterState.currentFilterPath.isEmpty())
         uiState.videos else uiState.filteredVideos
 
+
     val canGoPrev = playerSession?.let { it.currentIndex > 0 } ?: false
     val canGoNext = playerSession?.let { it.currentIndex < it.playlist.size - 1 } ?: false
+    val canClose = playerSession?.playlist?.isNotEmpty() == true
+
     val isVideoPlaying = playerUiState.isVisible && playerUiState.currentVideoId != null
     val controlsAccessible = isPlayerVisible && isVideoPlaying
 
@@ -374,7 +377,7 @@ fun VideoStatsRow(
                             Icon(Icons.Default.SkipNext, contentDescription = "Next")
                         }
 
-                        // Close button
+                        // Close button (unchanged)
                         IconButton(
                             onClick = {
                                 coroutineScope.launch {
@@ -382,12 +385,9 @@ fun VideoStatsRow(
                                     currentTypeOfMedia = null
                                 }
                             },
-                            enabled = videos.isNotEmpty()
+                            enabled = canClose
                         ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Close"
-                            )
+                            Icon(Icons.Default.Close, contentDescription = "Close")
                         }
                     }
                 }

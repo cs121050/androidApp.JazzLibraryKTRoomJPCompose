@@ -112,8 +112,6 @@ private fun buildMenuItems(
 
 
     // Disabled items (no implementation yet)
-    items.add(MenuItem("Bookmarks", Icons.Default.Bookmark, { }, enabled = false))
-    items.add(MenuItem("Playlists", Icons.Default.PlaylistPlay, { }, enabled = false))
     items.add(MenuItem("Settings", Icons.Default.Settings, { }, enabled = false))
 
     items.add(MenuItem("About", Icons.Default.Info, onAboutClick))
