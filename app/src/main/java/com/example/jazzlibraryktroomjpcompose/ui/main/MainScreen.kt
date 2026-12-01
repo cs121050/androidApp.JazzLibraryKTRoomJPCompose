@@ -171,6 +171,19 @@
         val isRefreshing by viewModel.isRefreshing.collectAsState()
 
         val playerStableState by playerViewModel.stableState.collectAsState()
+        val playerSession by playerViewModel.playerSession.collectAsState()
+
+        val canGoPrevious = playerSession?.let { session ->
+            session.playlist.isNotEmpty() && session.currentIndex > 0
+        } == true
+
+        val canGoNext = playerSession?.let { session ->
+            session.playlist.isNotEmpty() &&
+                    session.currentIndex >= 0 &&
+                    session.currentIndex < session.playlist.lastIndex
+        } == true
+
+
         var activeCardRelativePosition by remember { mutableStateOf(IntOffset.Zero) }
         var activeCardSize by remember { mutableStateOf<IntSize?>(null) }
 
@@ -931,6 +944,8 @@
                                                 onShare = { shareYouTubeVideo(context, playerStableState.currentVideoId) },
                                                 toBrowser = { openYoutubeInBrowser(context, playerStableState.currentVideoId) },
                                                 onPrevious = { playerViewModel.previousVideo() },
+                                                canGoPrevious = canGoPrevious,
+                                                canGoNext = canGoNext,
                                                 onNext = { playerViewModel.nextVideo() },
                                                 modifier = Modifier
                                                     .fillMaxHeight()
