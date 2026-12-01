@@ -43,7 +43,7 @@ interface FilterPathDao {
     FROM filter_path f
     LEFT JOIN filter_path_contains_media fcv ON fcv.filter_path_room_entity_id = f.id
     LEFT JOIN videos v ON v.video_id = fcv.video_id
-    ORDER BY f.timestamp DESC
+    ORDER BY f.timestamp DESC, fcv.id DESC
 """)
     suspend fun getAllHistoryEntries(): List<HistoryEntry>
 
