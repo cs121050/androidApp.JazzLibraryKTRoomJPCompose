@@ -263,7 +263,22 @@
                         videoId = mediaDbId,
                         typeOfMedia = typeOfMedia
                     )
-                    filterPathContainsMediaDao.insert(entry)
+                    val inserted = filterPathContainsMediaDao.insertIfParentsExist(entry)
+
+                    if (inserted) {
+                        _currentFilterPathMedia.value = entry
+                        Log.d(
+                            TAG,
+                            "Saved to history: filterPathId=$filterPathId, " +
+                                    "mediaDbId=$mediaDbId, type=$typeOfMedia"
+                        )
+                    } else {
+                        Log.w(
+                            TAG,
+                            "Skipped history save because its filter path or video no longer exists: " +
+                                    "filterPathId=$filterPathId, mediaDbId=$mediaDbId, type=$typeOfMedia"
+                        )
+                    }
                     _currentFilterPathMedia.value = entry
                     Log.d(TAG, "Saved to history: filterPathId=$filterPathId, mediaDbId=$mediaDbId, type=$typeOfMedia")
                 }
@@ -432,6 +447,8 @@
 
 
         fun closePlayer(filterPathId: Int? = null) {
+            _playerSession.value = null
+
             _stableState.update { PlayerStableState() }
             _dynamicState.update { PlayerDynamicState() }
             _uiState.update {
@@ -451,9 +468,14 @@
                         videoId = null,
                         typeOfMedia = null
                     )
-                    filterPathContainsMediaDao.insert(entry)
-                    _currentFilterPathMedia.value = entry
-                    Log.d(TAG, "Inserted null entry for filterPathId=$filterPathId")
+                    val inserted = filterPathContainsMediaDao.insertIfParentsExist(entry)
+
+                    if (inserted) {
+                        _currentFilterPathMedia.value = entry
+                        Log.d(TAG, "Inserted null history entry for filterPathId=$filterPathId")
+                    } else {
+                        Log.w(TAG, "Skipped null history entry for missing filterPathId=$filterPathId")
+                    }
                 }
             }
             playerController.release()
