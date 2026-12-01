@@ -40,15 +40,34 @@ fun FullscreenControlsColumn(
     toBrowser: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
     modifier: Modifier = Modifier
 ) {
     @Composable
-    fun Control(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
+    fun Control(
+        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        desc: String,
+        onClick: () -> Unit,
+        enabled: Boolean = true
+    ) {
         Box(
-            modifier = Modifier.size(32.dp).clickable(onClick = onClick),
+            modifier = Modifier
+                .size(32.dp)
+                .clickable(
+                    enabled = enabled,
+                    onClick = onClick
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, desc, Modifier.size(25.dp), tint = MaterialTheme.colorScheme.onSurface)
+            Icon(
+                imageVector = icon,
+                contentDescription = desc,
+                modifier = Modifier.size(25.dp),
+                tint = MaterialTheme.colorScheme.onSurface.copy(
+                    alpha = if (enabled) 1f else 0.38f
+                )
+            )
         }
     }
 
@@ -65,8 +84,8 @@ fun FullscreenControlsColumn(
         Control(Icons.Default.Cast, "Cast", onCast)
         Control(Icons.Default.Share, "Share", onShare)
         Control(Icons.Default.Language, "Internet", toBrowser)
-        Control(Icons.Default.SkipPrevious, "Previous video", onPrevious)
-        Control(Icons.Default.SkipNext, "Next video", onNext)
+        Control(Icons.Default.SkipPrevious, "Previous video", onPrevious, enabled = canGoPrevious)
+        Control(Icons.Default.SkipNext, "Next video", onNext, enabled = canGoNext)
     }
 }
 

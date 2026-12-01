@@ -360,6 +360,37 @@ fun YouTubeLikeBottomSheet(
                             .fillMaxSize()
                     )
                 }
+
+                // ── NEW: left / right sheet-resize zones ──────────────────
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    SheetSideDragZone(
+                        maxHeightPx = maxHeightPx,
+                        currentHeight = { animatedHeight },
+                        currentState = { sheetState },
+                        onProgress = { progress -> viewModel.updateBottomSheetProgress(progress) },
+                        onTargetState = { target ->
+                            coroutineScope.launch { viewModel.setBottomSheetState(target) }
+                        },
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(16.dp)          // ← tune this
+                    )
+                    SheetSideDragZone(
+                        maxHeightPx = maxHeightPx,
+                        currentHeight = { animatedHeight },
+                        currentState = { sheetState },
+                        onProgress = { progress -> viewModel.updateBottomSheetProgress(progress) },
+                        onTargetState = { target ->
+                            coroutineScope.launch { viewModel.setBottomSheetState(target) }
+                        },
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(16.dp)
+                    )
+                }
             }
         }
     }
@@ -1015,4 +1046,68 @@ private fun PaginatedArtistChip(
             )
         }
     }
+}
+
+
+@Composable
+private fun SheetSideDragZone(
+    maxHeightPx: Float,
+    currentHeight: () -> Float,
+    currentState: () -> BottomSheetState,
+    onProgress: (Float) -> Unit,
+    onTargetState: (BottomSheetState) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .pointerInput(Unit) {
+                var dragStartHeight = 0f
+                var dragVelocity = 0f
+                var lastDragTime = 0L
+                detectDragGestures(
+                    onDragStart = {
+                        dragStartHeight = currentHeight()
+                        dragVelocity = 0f
+                        lastDragTime = System.currentTimeMillis()
+                    },
+                    onDragEnd = {
+                        val progress = currentHeight() / maxHeightPx
+                        val state = currentState()
+                        val target = when {
+                            dragVelocity < 0 && state == BottomSheetState.HALF_EXPANDED -> BottomSheetState.EXPANDED
+                            dragVelocity > 0 && state == BottomSheetState.HALF_EXPANDED -> BottomSheetState.HIDDEN
+                            dragVelocity < 0 && state == BottomSheetState.EXPANDED     -> BottomSheetState.HALF_EXPANDED
+                            dragVelocity > 0 && state == BottomSheetState.EXPANDED     -> BottomSheetState.HALF_EXPANDED
+                            else -> when {
+                                progress > 0.65f -> BottomSheetState.EXPANDED
+                                progress > 0.35f -> BottomSheetState.HALF_EXPANDED
+                                else -> BottomSheetState.HIDDEN
+                            }
+                        }
+                        onTargetState(target)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val now = System.currentTimeMillis()
+                        val dt = (now - lastDragTime).coerceAtLeast(1L)
+                        dragVelocity = dragAmount.y / dt * 1000
+                        lastDragTime = now
+                        val newHeight = (dragStartHeight - dragAmount.y)
+                            .coerceIn(0f, maxHeightPx)
+                        onProgress(newHeight / maxHeightPx)
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = {
+                        when (currentState()) {
+                            BottomSheetState.HALF_EXPANDED -> onTargetState(BottomSheetState.EXPANDED)
+                            BottomSheetState.EXPANDED     -> onTargetState(BottomSheetState.HALF_EXPANDED)
+                            else -> {}
+                        }
+                    }
+                )
+            }
+    )
 }
