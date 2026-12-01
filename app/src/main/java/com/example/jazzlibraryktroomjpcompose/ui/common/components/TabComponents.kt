@@ -1,6 +1,8 @@
 package com.example.jazzlibraryktroomjpcompose.ui.common.components
 
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,8 @@ import com.example.jazzlibraryktroomjpcompose.ui.common.util.extractYouTubeVideo
 import com.example.jazzlibraryktroomjpcompose.ui.main.MainTab
 import com.example.jazzlibraryktroomjpcompose.ui.main.MainViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 
 @Composable
@@ -57,6 +62,15 @@ fun TabText(
     count: Int,
     showCount: Boolean = true
 ) {
+    val countAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(500.milliseconds)
+        countAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 2000)
+        )
+    }
+
     Column(
         modifier = Modifier
             .clickable { onClick() }
@@ -73,6 +87,7 @@ fun TabText(
         if (showCount) {
             Text(
                 text = count.toString(),
+                modifier = Modifier.alpha(countAlpha.value),
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -81,6 +96,7 @@ fun TabText(
         else{
             Text(
                 text = "",
+                modifier = Modifier.alpha(countAlpha.value),
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),

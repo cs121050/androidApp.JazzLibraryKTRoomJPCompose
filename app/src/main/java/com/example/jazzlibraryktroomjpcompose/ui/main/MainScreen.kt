@@ -139,6 +139,25 @@
         val filterState by viewModel.filterState.collectAsState()
         val leftDrawerState by viewModel.leftDrawerState.collectAsState()
         val loadingState by viewModel.loadingState.collectAsState()
+
+        val countLoading =
+            loadingState == LoadingState.IDLE ||
+                    loadingState == LoadingState.LOADING
+
+        val videoCount: Int? = if (countLoading) {
+            null
+        } else if (filterState.currentFilterPath.isEmpty()) {
+            uiState.videos.size
+        } else {
+            uiState.filteredVideos.size
+        }
+
+        val artistCount: Int? = if (countLoading) {
+            null
+        } else {
+            uiState.availableArtists.size
+        }
+
         val showError by viewModel.showError.collectAsState()
         val errorMessage by viewModel.errorMessage.collectAsState()
 
