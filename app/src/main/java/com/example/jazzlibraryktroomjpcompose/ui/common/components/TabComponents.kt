@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -152,19 +153,34 @@ fun VideoStatsRow(
     // Type of media: null by default, becomes 0 when (page 0 or 1) are visible
     var currentTypeOfMedia by remember { mutableStateOf<Int?>(null) }
 
+// --- Pager bookkeeping ----------------------------------------------------
+// Last page the pager settled on, so we can detect a 2 -> 1 transition.
+    var lastSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
 
-    val isOnAlbumPages = pagerState.currentPage == 3 || pagerState.currentPage == 4
-    LaunchedEffect(isVideoPlaying) {
-        if (!isOnAlbumPages) {
-            if (controlsAccessible && pagerState.currentPage != 1)
-                pagerState.animateScrollToPage(1)
-        }
-    }
+// When the pager is moved programmatically (playback started, player closed,
+// playback hidden), we set the target page here. The settled-page effect will
+// consume it and skip the "start playback" branch. This is what prevents the
+// programmatic move in (iii) from triggering the swipe-in effect in (i).
+    var pendingProgrammaticTarget by remember { mutableStateOf<Int?>(null) }
 
-    // Keep pager on minimise page when controls become inaccessible
+
+// (ii) + (iii): when the player state flips, move the pager programmatically.
+// Mark the move so the settled-page effect knows not to treat it as a swipe.
     LaunchedEffect(controlsAccessible) {
-        if (!controlsAccessible && pagerState.currentPage != 2) {
-            pagerState.scrollToPage(2)
+        if (controlsAccessible) {
+            // (iii) Playback became accessible: move to page 1, but do not
+            // let this count as a user swipe for the auto-start effect.
+            if (pagerState.currentPage != 1) {
+                pendingProgrammaticTarget = 1
+                pagerState.animateScrollToPage(1)
+            }
+        } else {
+            // (ii) Controls are not accessible (player closed / hidden):
+            // return to page 2. Snap, don't animate, so we never pass through 1.
+            if (pagerState.currentPage != 2) {
+                pendingProgrammaticTarget = 2
+                pagerState.scrollToPage(2)
+            }
         }
     }
 
@@ -201,55 +217,33 @@ fun VideoStatsRow(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
-        when (pagerState.settledPage) {
-            1 -> {
-                // Only auto‑start if nothing is currently playing
-                val nothingPlaying = !playerUiState.isVisible
-                if (!nothingPlaying) return@LaunchedEffect
+    // (i) Start playback only when the user swipes from page 2 -> page 1.
+// This effect is keyed on settledPage (not currentPage) so the decision
+// matches the value being read.
+    LaunchedEffect(pagerState.settledPage) {
+        val settled = pagerState.settledPage
 
+        // Consume any pending programmatic move first.
+        if (settled == pendingProgrammaticTarget) {
+            pendingProgrammaticTarget = null
+            lastSettledPage = settled
+            return@LaunchedEffect
+        }
+
+        // A genuine settle. Only fire the auto-start on 2 -> 1.
+        if (settled == 1 && lastSettledPage == 2) {
+            val nothingPlaying = !playerUiState.isVisible
+            if (nothingPlaying) {
                 when (currentTab) {
-                    MainTab.VIDEOS -> {
-                        if (videos.isNotEmpty()) {
-                            loadFirstVideo()
-                        }
-                    }
-                    MainTab.ARTISTS -> {
-                        if (videos.isNotEmpty()) {
-                            loadFirstVideo()
-                        }
-                    }
-//                    //removed for version v1.0.0
-//                    MainTab.ALBUMS -> {
-//                        val albumId = currentAlbumId
-//                        val songs = currentAlbumSongs
-//                        if (albumId != null && songs.isNotEmpty()) {
-//                            val firstSong = songs.first()
-//                            val playlist = songs.map { PlaylistItem.SongItem(it, albumId) }
-//                            val startIndex = 0
-//                            playerViewModel.loadVideo(
-//                                videoId = firstSong.ytVideoId!!,
-//                                cardId = "album_$albumId",
-//                                currentFilterPath = currentFilterPath,
-//                                startInMiniMode = false,
-//                                mediaDbId = firstSong.songId,
-//                                filterPathId = currentFilterPathId,
-//                                typeOfMedia = 1,
-//                                playlist = playlist,
-//                                startIndex = startIndex
-//                            )
-//                        }
-//                    }
-
-                    else -> { /* History tab */
-                        if (videos.isNotEmpty()) {
-                            loadFirstVideo()
-                        }
-                    }
-
+                    MainTab.VIDEOS,
+                    MainTab.ARTISTS -> if (videos.isNotEmpty()) loadFirstVideo()
+                    // Albums branch stays commented out as before.
+                    else -> if (videos.isNotEmpty()) loadFirstVideo() // History
                 }
             }
         }
+
+        lastSettledPage = settled
     }
 
 
@@ -388,9 +382,6 @@ fun VideoStatsRow(
                                 playerViewModel.closePlayer(viewModel.currentFilterPathId.value)
                                 currentTypeOfMedia = null
 
-                                // Snap directly to the inactive-player page; don't animate through
-                                // the page that can auto-start the first video.
-                                pagerState.scrollToPage(2)
                             }
                         }) {
                             Icon(Icons.Default.Close, contentDescription = "Close")
@@ -406,7 +397,7 @@ fun VideoStatsRow(
                     ) {
                         IconToggleButton(
                             checked = isPlayerVisible,
-                            onCheckedChange = { viewModel.toggleBottomSheet() }
+                            onCheckedChange = { Toast.makeText(context, "TODO - to open a videoplayilist screen", Toast.LENGTH_SHORT).show() }
                         ) {
                             Icon(
                                 imageVector = if (isPlayerVisible) Icons.Default.ViewList else Icons.Default.ViewModule,
