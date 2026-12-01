@@ -374,17 +374,20 @@ fun VideoStatsRow(
                             Icon(Icons.Default.SkipNext, contentDescription = "Next")
                         }
 
-                        // Close button (unchanged)
-                        IconButton(onClick = {
-                            coroutineScope.launch {
-                                // Close first so the pager's settled-page auto-start effect
-                                // sees that playback has ended.
-                                playerViewModel.closePlayer(viewModel.currentFilterPathId.value)
-                                currentTypeOfMedia = null
-
-                            }
-                        }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
+                        // Close button
+                        IconButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    playerViewModel.closePlayer(viewModel.currentFilterPathId.value)
+                                    currentTypeOfMedia = null
+                                }
+                            },
+                            enabled = videos.isNotEmpty()
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Close"
+                            )
                         }
                     }
                 }

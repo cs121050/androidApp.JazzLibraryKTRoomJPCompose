@@ -306,9 +306,9 @@ fun ArtistContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             for (row in 0 until 4) {
-                                val start = row * 2
-                                val rowArtists = pageArtists.slice(
-                                    start until minOf(start + 2, pageArtists.size)
+                                val rowArtists = listOfNotNull(
+                                    pageArtists.getOrNull(row),
+                                    pageArtists.getOrNull(row + 4)
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
