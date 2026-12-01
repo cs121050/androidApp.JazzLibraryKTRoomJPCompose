@@ -140,6 +140,8 @@
         val leftDrawerState by viewModel.leftDrawerState.collectAsState()
         val loadingState by viewModel.loadingState.collectAsState()
 
+        var pendingSuggestedVideoId by remember { mutableStateOf<String?>(null) }
+
         val countLoading =
             loadingState == LoadingState.IDLE ||
                     loadingState == LoadingState.LOADING
@@ -341,6 +343,21 @@
                 /* v1.0.0: Albums hidden — albumsListState unused. Restore with AlbumsListContent. */
                 //val albumsListState = rememberLazyListState()
 
+                LaunchedEffect(pendingSuggestedVideoId, currentTab, videosToShow) {
+                    val targetId = pendingSuggestedVideoId ?: return@LaunchedEffect
+                    if (currentTab != MainTab.VIDEOS) return@LaunchedEffect
+
+                    val index = videosToShow.indexOfFirst { it.locationId == targetId }
+                    if (index == -1) {
+                        pendingSuggestedVideoId = null
+                        return@LaunchedEffect
+                    }
+
+                    withFrameNanos { }
+                    listState.animateScrollToItem(index)
+                    pendingSuggestedVideoId = null
+                }
+
                 // Scroll to the currently playing video (if any)
                 fun scrollToPlayingVideo() {
                     if (playerStableState.currentTypeOfMedia == 0) {
@@ -502,6 +519,11 @@
                                     hideSearchDropdown = hideSearchDropdown,
                                     onDropdownVisibilityChanged = { isDropdownOpen = it },
                                     onSearchBarClicked = { hideSearchDropdown = false },
+                                    onVideoSuggestionClick = { video ->
+                                        pendingSuggestedVideoId = video.locationId
+                                        viewModel.setCurrentTab(MainTab.VIDEOS)
+                                        playerViewModel.setCurrentTab(MainTab.VIDEOS)
+                                    },
                                     onReturnToPlayingCard = { returnToPlayingCard() }
                                 )
                             }
@@ -1010,7 +1032,8 @@
         onVideoTabClick: () -> Unit,
         onAlbumTabClick: () -> Unit,
         onExpandToolbar: () -> Unit,
-        onReturnToPlayingCard: () -> Unit
+        onReturnToPlayingCard: () -> Unit,
+        onVideoSuggestionClick: (Video) -> Unit
     ) {
 
         SmartSearchBar(
@@ -1019,6 +1042,7 @@
             onSearchBarClicked = {
                 onSearchBarClicked()
             },
+            onVideoSuggestionClick = onVideoSuggestionClick,
             onDropdownVisibilityChanged = onDropdownVisibilityChanged,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
         )

@@ -40,7 +40,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalDensity
-
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 
 @Composable
 fun FilterPathChip(
@@ -142,7 +143,7 @@ fun SearchChip(
 
     Box(
         modifier = modifier
-            .width(190.dp)
+            .widthIn(max = 190.dp)
             .height(Dimens.pathChipHeight)
             .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
             .background(backgroundColor)
@@ -156,7 +157,7 @@ fun SearchChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxHeight()
                 .padding(horizontal = Dimens.chiptextHorizontalPadding)
         ) {
             Icon(
@@ -168,7 +169,6 @@ fun SearchChip(
 
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .horizontalScroll(scrollState, enabled = false),
                 contentAlignment = Alignment.CenterStart
             ) {

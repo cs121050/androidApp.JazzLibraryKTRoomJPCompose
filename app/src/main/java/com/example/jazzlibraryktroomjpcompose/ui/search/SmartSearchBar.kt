@@ -61,6 +61,7 @@ fun SmartSearchBar(
     onSearchBarClicked: () -> Unit,
     onDropdownVisibilityChanged: (Boolean) -> Unit,
     onExpandToolbar: () -> Unit,
+    onVideoSuggestionClick: (Video) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = hiltViewModel()
 ) {
@@ -172,18 +173,16 @@ fun SmartSearchBar(
         if (query.isBlank()) return
 
         when (searchMode) {
-            1 -> { // Artist mode → add artist filter
-                val artist = allArtists.find { it.fullName.equals(query, ignoreCase = true) }
-                if (artist != null) {
-                    viewModel.handleChipSelection(
-                        categoryId = FilterPath.CATEGORY_ARTIST,
-                        entityId = artist.id,
-                        entityName = artist.fullName,
-                        isSelected = true,
-                        isMedia = 0   // not a search history entry
-                    )
+            0 -> {
+                val suggestedVideo = if (isMedia == 1) {
+                    allVideos.firstOrNull { it.name.equals(query, ignoreCase = true) }
                 } else {
-                    // fallback to search chip if artist not found
+                    null
+                }
+
+                if (suggestedVideo != null) {
+                    onVideoSuggestionClick(suggestedVideo)
+                } else {
                     viewModel.handleChipSelection(
                         categoryId = FilterPath.CATEGORY_SEARCH,
                         entityId = searchMode,
@@ -193,14 +192,29 @@ fun SmartSearchBar(
                     )
                 }
             }
-            else -> { // Video mode (0) or any other → search chip
-                viewModel.handleChipSelection(
-                    categoryId = FilterPath.CATEGORY_SEARCH,
-                    entityId = searchMode,
-                    entityName = query,
-                    isSelected = true,
-                    isMedia = isMedia
-                )
+
+            1 -> {
+                val artist = allArtists.find {
+                    it.fullName.equals(query, ignoreCase = true)
+                }
+
+                if (artist != null) {
+                    viewModel.handleChipSelection(
+                        categoryId = FilterPath.CATEGORY_ARTIST,
+                        entityId = artist.id,
+                        entityName = artist.fullName,
+                        isSelected = true,
+                        isMedia = 0
+                    )
+                } else {
+                    viewModel.handleChipSelection(
+                        categoryId = FilterPath.CATEGORY_SEARCH,
+                        entityId = searchMode,
+                        entityName = query,
+                        isSelected = true,
+                        isMedia = isMedia
+                    )
+                }
             }
         }
 
@@ -208,12 +222,15 @@ fun SmartSearchBar(
         if (newFilterPathId != null) {
             viewModel.addSearchHistoryEntry(query, searchMode, newFilterPathId, isMedia)
         }
-        // Clean up UI after selection
+
         text = ""
         showSuggestions = false
         focusManager.clearFocus()
         keyboardController?.hide()
     }
+
+
+
 
     Box(
         modifier = modifier
