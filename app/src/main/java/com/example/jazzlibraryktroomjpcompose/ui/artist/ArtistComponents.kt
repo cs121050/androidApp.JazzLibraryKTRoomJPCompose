@@ -287,46 +287,46 @@ fun ArtistContent(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(horizontal = 8.dp)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // ---- Paged artist grid ----
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                         pageSpacing = 16.dp
                     ) { page ->
                         val pageArtists = pages[page]
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(cardHeight * 4 + 8.dp * 3),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             for (row in 0 until 4) {
-                                val rowArtists = listOfNotNull(
-                                    pageArtists.getOrNull(row),
-                                    pageArtists.getOrNull(row + 4)
-                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    rowArtists.forEach { artist ->
-                                        key(artist.id) {
-                                            ArtistCard(
-                                                artist = artist,
+                                    for (col in 0 until 2) {
+                                        val artist = pageArtists.getOrNull(row + col * 4)
+                                        if (artist != null) {
+                                            key(artist.id) {
+                                                ArtistCard(
+                                                    artist = artist,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(cardHeight),   // ← card height stays 80.dp
+                                                    onClick = { onArtistSelected(artist) }
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(
                                                 modifier = Modifier
-                                                    .width(cardWidth)
-                                                    .height(cardHeight),
-                                                onClick = { onArtistSelected(artist) }
+                                                    .weight(1f)
+                                                    .height(cardHeight)        // ← empty cell keeps the row 80.dp tall
                                             )
                                         }
-                                    }
-                                    repeat(2 - rowArtists.size) {
-                                        Spacer(modifier = Modifier.width(cardWidth))
                                     }
                                 }
                             }
@@ -337,7 +337,7 @@ fun ArtistContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
