@@ -314,7 +314,7 @@
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isFullscreen) Modifier else Modifier.padding(horizontal = 4.dp))
+                    .then(if (isFullscreen) Modifier else Modifier.padding(horizontal = 0.dp))
             ) {
                 // --- Chips row measurement ---
                 val chipsHeightPx = remember { mutableIntStateOf(0) }
@@ -775,23 +775,20 @@
                                         .size(width = 300.dp, height = 200.dp)
                                         .align(Alignment.BottomEnd)
                                         .then(miniCardDragModifier)   // before graphicsLayer on purpose
+                                        .graphicsLayer {
+                                            translationX = miniPlayerDragOffset.x
+                                            translationY = miniPlayerDragOffset.y
+                                        }
                                         .shadow(
-                                            elevation = 12.dp,
+                                            elevation = 4.dp,
                                             shape = AbsoluteRoundedCornerShape(
                                                 topLeft = 0.dp,
-                                                topRight = 12.dp,
-                                                bottomRight = 12.dp,
+                                                topRight = 4.dp,
+                                                bottomRight = 4.dp,
                                                 bottomLeft = 0.dp
                                             ),
                                             clip = false
                                         )
-                                        .graphicsLayer {
-                                            translationX = miniPlayerDragOffset.x
-                                            translationY = miniPlayerDragOffset.y
-                                            // Fades as you approach the close point, so the user sees
-                                            // when releasing will close it.
-                                            alpha = 1f - 0.5f * (miniPlayerDragOffset.getDistance() / dismissThresholdPx).coerceIn(0f, 1f)
-                                        }
                                         .zIndex(5f)
 
                                     else -> {

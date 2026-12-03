@@ -21,6 +21,9 @@ import com.example.jazzlibraryktroomjpcompose.ui.main.MainScreen
 import com.example.jazzlibraryktroomjpcompose.ui.tos.TosScreen
 import com.example.jazzlibraryktroomjpcompose.ui.tos.TosViewModel
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import com.example.jazzlibraryktroomjpcompose.ui.theme.Dimens
 
 @Composable
 fun RootNavigation() {
