@@ -30,6 +30,10 @@ import com.example.jazzlibraryktroomjpcompose.domain.models.AuthState
 import com.example.jazzlibraryktroomjpcompose.domain.models.User
 import com.example.jazzlibraryktroomjpcompose.ui.auth.AuthViewModel
 import com.example.jazzlibraryktroomjpcompose.ui.update.UpdateManager
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.jazzlibraryktroomjpcompose.ui.audio.GlobalAudioEffectsController
+import com.example.jazzlibraryktroomjpcompose.ui.audio.GlobalAudioEffectStatus
+import kotlin.math.roundToInt
 
 private enum class ContactOption { GENERAL, FEATURE, BUG }
 
@@ -347,6 +351,61 @@ private fun DrawerRow(
 
 @Composable
 private fun SoundBoostRow() {
+    val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("sound_boost_settings", Context.MODE_PRIVATE)
+    }
+
+    var enabled by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("enabled", false))
+    }
+    var expanded by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("bands_expanded", false))
+    }
+    var boost by rememberSaveable {
+        mutableFloatStateOf(preferences.getFloat("boost", 50f).coerceIn(50f, 100f))
+    }
+    var bass by rememberSaveable {
+        mutableFloatStateOf(preferences.getFloat("bass", 50f).coerceIn(50f, 100f))
+    }
+    var mid by rememberSaveable {
+        mutableFloatStateOf(preferences.getFloat("mid", 50f).coerceIn(50f, 100f))
+    }
+    var treble by rememberSaveable {
+        mutableFloatStateOf(preferences.getFloat("treble", 50f).coerceIn(50f, 100f))
+    }
+
+    val effectStatus by GlobalAudioEffectsController.status.collectAsState()
+
+    fun saveSettings() {
+        preferences.edit()
+            .putBoolean("enabled", enabled)
+            .putBoolean("bands_expanded", expanded)
+            .putFloat("boost", boost)
+            .putFloat("bass", bass)
+            .putFloat("mid", mid)
+            .putFloat("treble", treble)
+            .apply()
+    }
+
+    LaunchedEffect(enabled) {
+        if (enabled) {
+            if (!GlobalAudioEffectsController.enable()) {
+                enabled = false
+                saveSettings()
+            } else {
+                GlobalAudioEffectsController.setMasterPercent(boost)
+                GlobalAudioEffectsController.setBassPercent(bass)
+                GlobalAudioEffectsController.setMidPercent(mid)
+                GlobalAudioEffectsController.setTreblePercent(treble)
+            }
+        } else {
+            GlobalAudioEffectsController.disable()
+        }
+    }
+
+
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -360,41 +419,213 @@ private fun SoundBoostRow() {
                 imageVector = Icons.Default.VolumeUp,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             Spacer(Modifier.width(16.dp))
+
             Text(
                 text = "Sound boost",
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.onSurface
             )
+
             Switch(
-                checked = false,
-                onCheckedChange = {},
-                enabled = false
+                checked = enabled,
+                onCheckedChange = { checked ->
+                    enabled = checked
+                    saveSettings()
+                }
             )
         }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 40.dp,
+                    end =  0.dp,
+                    top = 2.dp
+                )
+        ) {
+
+        val effectStatus by GlobalAudioEffectsController.status.collectAsState()
+
+
         Text(
-            text = "Disabled: the embedded player cannot expose audio levels, " +
-                    "so a safe dB ceiling cannot be enforced on your phone speaker.",
-            modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+            text = "Warning: Global audio effects may affect other apps and can cause distortion.",
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Slider(
-            value = 0.7f,
-            onValueChange = {},
-            enabled = false,
-            modifier = Modifier.padding(start = 40.dp)
+        if (effectStatus == GlobalAudioEffectStatus.UNSUPPORTED) {
+            Text(
+                text = "Audio effects are unsupported on this device.",
+                modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+
+        // The boost slider stays visible while off, but is disabled.
+        SoundBoostBar(
+            label = "Boost",
+            value = boost,
+            enabled = enabled,
+            outputPercent = (boost * 2f).roundToInt(),
+            compact = false,
+            onValueChange = { newValue ->
+                boost = newValue.coerceIn(50f, 100f)
+
+                // Master boost also raises all three EQ bands together.
+                val linkedBandValue = boost
+                bass = linkedBandValue
+                mid = linkedBandValue
+                treble = linkedBandValue
+
+                if (enabled) {
+                    GlobalAudioEffectsController.setMasterPercent(boost)
+                    GlobalAudioEffectsController.setBassPercent(bass)
+                    GlobalAudioEffectsController.setMidPercent(mid)
+                    GlobalAudioEffectsController.setTreblePercent(treble)
+                }
+                saveSettings()
+            }
         )
-        Text(
-            text = "70% (preview only; boost not applied)",
-            modifier = Modifier.padding(start = 40.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+//
+//        IconButton(
+//            onClick = {
+//                expanded = !expanded
+//                saveSettings()
+//            },
+//            modifier = Modifier
+//                .align(Alignment.CenterHorizontally)
+//                .size(36.dp)
+//        ) {
+//            Icon(
+//                imageVector = if (expanded) {
+//                    Icons.Default.ExpandLess
+//                } else {
+//                    Icons.Default.ExpandMore
+//                },
+//                contentDescription = if (expanded) {
+//                    "Hide equalizer bands"
+//                } else {
+//                    "Show equalizer bands"
+//                }
+//            )
+//        }
+//
+//        if (expanded) {
+//            SoundBoostBar(
+//                label = "Bass",
+//                value = bass,
+//                enabled = enabled,
+//                outputPercent = null,
+//                compact = true,
+//                onValueChange = { value ->
+//                    bass = value.coerceIn(50f, 100f)
+//                    if (enabled) {
+//                        GlobalAudioEffectsController.setBassPercent(bass)
+//                    }
+//                    saveSettings()
+//                }
+//            )
+//
+//            SoundBoostBar(
+//                label = "Mid",
+//                value = mid,
+//                enabled = enabled,
+//                outputPercent = null,
+//                compact = true,
+//                onValueChange = { value ->
+//                    mid = value.coerceIn(50f, 100f)
+//                    if (enabled) {
+//                        GlobalAudioEffectsController.setMidPercent(mid)
+//                    }
+//                    saveSettings()
+//                }
+//            )
+//
+//            SoundBoostBar(
+//                label = "Treble",
+//                value = treble,
+//                enabled = enabled,
+//                outputPercent = null,
+//                compact = true,
+//                onValueChange = { value ->
+//                    treble = value.coerceIn(50f, 100f)
+//                    if (enabled) {
+//                        GlobalAudioEffectsController.setTreblePercent(treble)
+//                    }
+//                    saveSettings()
+//                }
+//            )
+//        }
+      }
+
     }
+}
+
+@Composable
+private fun SoundBoostBar(
+    label: String,
+    value: Float,
+    enabled: Boolean,
+    outputPercent: Int?,
+    compact: Boolean,
+    onValueChange: (Float) -> Unit
+) {
+
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            contentAlignment = Alignment.Center
+        ) {
+
+
+            Slider(
+                value = value,
+                onValueChange = { changed ->
+                    onValueChange(changed.coerceIn(50f, 100f))
+                },
+                enabled = enabled,
+                valueRange = 50f..100f,
+                steps = 0,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Put the name inside the left/neutral half of the slider track,
+            // not above the bar.
+            Text(
+                text = label,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.background
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                }
+            )
+        }
+
+//        Text(
+//            text = if (outputPercent == null) {
+//                "${value.roundToInt()}% EQ"
+//            } else {
+//                "${value.roundToInt()}% boost control · $outputPercent% nominal output"
+//            },
+//            modifier = Modifier.padding(start = 10.dp),
+//            style = MaterialTheme.typography.labelSmall,
+//            color = MaterialTheme.colorScheme.onSurfaceVariant
+//        )
+
 }
 
 /* ---------- Profile header ---------- */
@@ -410,7 +641,7 @@ private fun UserProfileHeader(currentUser: User?) {
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.BottomStart
         ) {
             if (currentUser?.photoUrl != null) {
                 AsyncImage(
@@ -532,3 +763,198 @@ private fun sendContactEmail(
 }
 
 
+@Composable
+fun SoundBoostControl() {
+    val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("sound_boost_settings", Context.MODE_PRIVATE)
+    }
+
+    var enabled by rememberSaveable {
+        mutableStateOf(
+            preferences.getBoolean("enabled", false)
+        )
+    }
+
+    var master by rememberSaveable {
+        mutableFloatStateOf(
+            preferences.getFloat("master", 50f).coerceIn(50f, 100f)
+        )
+    }
+
+    var bass by rememberSaveable {
+        mutableFloatStateOf(
+            preferences.getFloat("bass", 50f).coerceIn(50f, 100f)
+        )
+    }
+
+    var mid by rememberSaveable {
+        mutableFloatStateOf(
+            preferences.getFloat("mid", 50f).coerceIn(50f, 100f)
+        )
+    }
+
+    var treble by rememberSaveable {
+        mutableFloatStateOf(
+            preferences.getFloat("treble", 50f).coerceIn(50f, 100f)
+        )
+    }
+
+
+    fun savePreferences() {
+        preferences.edit()
+            .putBoolean("enabled", enabled)
+            .putFloat("master", master)
+            .putFloat("bass", bass)
+            .putFloat("mid", mid)
+            .putFloat("treble", treble)
+            .apply()
+    }
+
+    LaunchedEffect(enabled) {
+        if (enabled) {
+            if (!GlobalAudioEffectsController.enable()) {
+                enabled = false
+                savePreferences()
+            } else {
+                GlobalAudioEffectsController.setMasterPercent(master)
+                GlobalAudioEffectsController.setBassPercent(bass)
+                GlobalAudioEffectsController.setMidPercent(mid)
+                GlobalAudioEffectsController.setTreblePercent(treble)
+            }
+        } else {
+            GlobalAudioEffectsController.disable()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.VolumeUp,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(Modifier.width(16.dp))
+
+            Text(
+                text = "Sound boost",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Switch(
+                checked = enabled,
+                onCheckedChange = { checked ->
+                    enabled = checked
+                    savePreferences()
+                }
+            )
+        }
+
+        if (enabled) {
+            SoundBoostSlider(
+                label = "Boost",
+                value = master,
+                enabled = enabled
+            ) { value ->
+                master = value
+                bass = value
+                mid = value
+                treble = value
+                GlobalAudioEffectsController.setMasterPercent(value)
+                savePreferences()
+            }
+
+            SoundBoostSlider(
+                label = "Bass",
+                value = bass,
+                enabled = enabled
+            ) { value ->
+                bass = value
+                GlobalAudioEffectsController.setBassPercent(value)
+                savePreferences()
+            }
+
+            SoundBoostSlider(
+                label = "Mid",
+                value = mid,
+                enabled = enabled
+            ) { value ->
+                mid = value
+                GlobalAudioEffectsController.setMidPercent(value)
+                savePreferences()
+            }
+
+            SoundBoostSlider(
+                label = "Treble",
+                value = treble,
+                enabled = enabled
+            ) { value ->
+                treble = value
+                GlobalAudioEffectsController.setTreblePercent(value)
+                savePreferences()
+            }
+
+            Text(
+                text = "Global device effects may affect other apps. 100% does not guarantee a safe speaker level.",
+                modifier = Modifier.padding(start = 40.dp, top = 6.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SoundBoostSlider(
+    label: String,
+    value: Float,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit
+) {
+    val highColor = MaterialTheme.colorScheme.error.copy(alpha = 0.42f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 40.dp, top = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Text(
+                text = "${value.roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (value >= 80f) {
+                    highColor
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            valueRange = 50f..100f,
+            steps = 49
+        )
+    }
+}
