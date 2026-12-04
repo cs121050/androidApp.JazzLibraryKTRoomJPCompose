@@ -1,13 +1,16 @@
 package com.example.jazzlibraryktroomjpcompose.ui.leftdrawer
 
-import androidx.activity.compose.BackHandler
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -17,13 +20,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.example.jazzlibraryktroomjpcompose.domain.models.AuthState
 import com.example.jazzlibraryktroomjpcompose.domain.models.User
 import com.example.jazzlibraryktroomjpcompose.ui.auth.AuthViewModel
+import com.example.jazzlibraryktroomjpcompose.ui.update.UpdateManager
+
+private enum class ContactOption { GENERAL, FEATURE, BUG }
 
 @Composable
 fun LeftDrawer(
@@ -36,100 +44,367 @@ fun LeftDrawer(
     onAboutClick: () -> Unit,
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val authState by authViewModel.authState.collectAsState()
-    val currentUser = when (authState) {
-        is AuthState.Authenticated -> (authState as AuthState.Authenticated).user
-        else -> null
+    val currentUser = (authState as? AuthState.Authenticated)?.user
+    val updateManager = remember { UpdateManager(context) }
+    val versionName = remember {
+        try {
+            context.packageManager
+                .getPackageInfo(context.packageName, 0)
+                .versionName ?: "Unknown"
+        } catch (_: Exception) { "Unknown" }
+    }
+    val deviceInfo = remember {
+        "Android SDK ${Build.VERSION.SDK_INT} — ${Build.MANUFACTURER} ${Build.MODEL}"
     }
 
+    var showContactDialog by remember { mutableStateOf(false) }
+
+    // Square drawer — no border, no rounded corners.
     Column(
         modifier = modifier
             .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
-            .padding(16.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
-            ) {
-                // Do nothing – just consume the click
-            }
+            ) { /* consume taps so the scrim behind is not triggered */ }
+            .padding(16.dp)
     ) {
-        // Top item
-        UserProfileHeader(currentUser = currentUser)
+        UserProfileHeader(currentUser)
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // Build menu items in desired order
-        val menuItems = buildMenuItems(
-            currentUser = currentUser,
-            onAboutClick = { onAboutClick() },
-            onRefreshClick = { onRefreshClick(); onClose() },
-            onClearHistoryClick = { onClearHistoryClick(); onClose() },
-            onLoginOrSignOut = {
-                if (currentUser != null) {
-                    authViewModel.signOut()
-                } else {
-                    onLoginClick()
-                }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            item {
+                DrawerRow(
+                    title = if (currentUser == null) "Login / Sign Up" else "Sign Out",
+                    icon = if (currentUser == null) Icons.Default.Login else Icons.Default.Logout,
+                    onClick = {
+                        if (currentUser != null) {
+                            authViewModel.signOut()
+                            onClose()
+                        } else {
+                            // Navigate away → keep drawer OPEN so Back returns to it.
+                            onLoginClick()
+                        }
+                    }
+                )
+            }
+
+            // --- Main title: Settings (primary colour) ---
+            item { DrawerSectionTitle("Settings") }
+
+            // --- Sub-section: Support ---
+            item { DrawerSubHeader("Support") }
+            item {
+                DrawerRow(
+                    title = "Contact us",
+                    icon = Icons.Default.Email,
+                    onClick = { showContactDialog = true }   // ← opens modal, drawer stays for now
+                )
+            }
+
+            // --- Sub-section: General Settings ---
+            item { DrawerSubHeader("General Settings") }
+            item {
+                DrawerRow(
+                    title = "Refresh data",
+                    icon = Icons.Default.Refresh,
+                    onClick = { onRefreshClick(); onClose() }
+                )
+            }
+            item {
+                DrawerRow(
+                    title = "Clear history",
+                    icon = Icons.Default.History,
+                    onClick = { onClearHistoryClick(); onClose() }
+                )
+            }
+            item { SoundBoostRow() }
+            item {
+                DrawerRow(
+                    title = "Check for updates",
+                    description = versionName,
+                    icon = Icons.Default.SystemUpdate,
+                    onClick = { updateManager.openDownloadUrl(); onClose() }
+                )
+            }
+
+            // --- Sub-section: About ---
+            item { DrawerSubHeader("About") }
+            item {
+                DrawerRow(
+                    title = "Instagram",
+                    description = "@sarado.nicos",
+                    icon = Icons.Default.CameraAlt,
+                    onClick = {
+                        openExternalUrl(context, "https://www.instagram.com/sarado.nicos/")
+                        onClose()
+                    }
+                )
+            }
+            item {
+                DrawerRow(
+                    title = "Website",
+                    description = "https://jazzliangularpage-production.up.railway.app/download",
+                    icon = Icons.Default.Language,
+                    onClick = {
+                        openExternalUrl(
+                            context,
+                            "https://jazzliangularpage-production.up.railway.app/download"
+                        )
+                        onClose()
+                    }
+                )
+            }
+            item {
+                DrawerRow(
+                    title = "Facebook",
+                    description = "https://www.facebook.com/nikos.saradopoulos",
+                    icon = Icons.Default.People,
+                    onClick = {
+                        openExternalUrl(
+                            context,
+                            "https://www.facebook.com/nikos.saradopoulos"
+                        )
+                        onClose()
+                    }
+                )
+            }
+            item {
+                DrawerRow(
+                    title = "Support us in Ko-fi",
+                    description = "https://ko-fi.com/nickossarado",
+                    icon = Icons.Default.Favorite,
+                    onClick = {
+                        openExternalUrl(context, "https://ko-fi.com/nickossarado")
+                        onClose()
+                    }
+                )
+            }
+            item {
+                DrawerRow(
+                    title = "Our vision",
+                    icon = Icons.Default.Visibility,
+                    onClick = { onAboutClick() }   // keep drawer OPEN behind About screen
+                )
+            }
+        }
+    }
+
+    if (showContactDialog) {
+        ContactUsDialog(
+            onDismiss = { showContactDialog = false },
+            onOptionSelected = { option ->
+                showContactDialog = false
+                sendContactEmail(context, option, versionName, deviceInfo)
                 onClose()
             }
         )
+    }
+}
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+/* ---------- Contact Us modal ---------- */
+
+@Composable
+private fun ContactUsDialog(
+    onDismiss: () -> Unit,
+    onOptionSelected: (ContactOption) -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surface
         ) {
-            items(menuItems) { item ->
-                MenuItemRow(item = item)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Contact Us",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                DrawerRow(
+                    title = "General Question",
+                    icon = Icons.Default.Email,
+                    onClick = { onOptionSelected(ContactOption.GENERAL) }
+                )
+                DrawerRow(
+                    title = "Feature Request",
+                    icon = Icons.Default.Lightbulb,
+                    onClick = { onOptionSelected(ContactOption.FEATURE) }
+                )
+                DrawerRow(
+                    title = "Bug Report",
+                    icon = Icons.Default.BugReport,
+                    onClick = { onOptionSelected(ContactOption.BUG) }
+                )
             }
         }
     }
 }
 
-/**
- * Builds the menu list with Login/Sign Out placed right after "Clear History"
- */
-private fun buildMenuItems(
-    currentUser: User?,
-    onRefreshClick: () -> Unit,
-    onClearHistoryClick: () -> Unit,
-    onLoginOrSignOut: () -> Unit,
-    onAboutClick: () -> Unit
-): List<MenuItem> {
-    val items = mutableListOf<MenuItem>()
+/* ---------- Header composables ---------- */
 
-    // 3. Login or Sign Out (right after Clear History)
-    if (currentUser != null) {
-        items.add(MenuItem("Sign Out", Icons.Default.Logout, onLoginOrSignOut))
-    } else {
-        items.add(MenuItem("Login / Sign Up", Icons.Default.Login, onLoginOrSignOut))
+/** Big primary-coloured title, divider underneath — unmistakably the page title. */
+@Composable
+private fun DrawerSectionTitle(title: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp, bottom = 4.dp)
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        )
     }
-
-    // 1. Refresh Data
-    items.add(MenuItem("Refresh Data", Icons.Default.Refresh, onRefreshClick))
-    // 2. Clear History
-    items.add(MenuItem("Clear History", Icons.Default.History, onClearHistoryClick))
-
-
-    // Disabled items (no implementation yet)
-    items.add(MenuItem("Settings", Icons.Default.Settings, { }, enabled = false))
-
-    items.add(MenuItem("About", Icons.Default.Info, onAboutClick))
-    return items
 }
 
-/**
- * User profile area (avatar + name/status) – top-left of drawer
- * - When logged in: shows user avatar (photo or placeholder) and name
- * - When not logged in: empty circle (no icon) and "Not logged in" text
- */
+/** Sub-section label (primary, semibold) — visually a tier below the title. */
+@Composable
+private fun DrawerSubHeader(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp, bottom = 2.dp, start = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.SemiBold
+    )
+}
+
+/* ---------- Item row ---------- */
+
+@Composable
+private fun DrawerRow(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    description: String? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (!description.isNullOrBlank()) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/* ---------- Sound boost (intentionally disabled) ---------- */
+
+@Composable
+private fun SoundBoostRow() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.VolumeUp,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = "Sound boost",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+            Switch(
+                checked = false,
+                onCheckedChange = {},
+                enabled = false
+            )
+        }
+        Text(
+            text = "Disabled: the embedded player cannot expose audio levels, " +
+                    "so a safe dB ceiling cannot be enforced on your phone speaker.",
+            modifier = Modifier.padding(start = 40.dp, top = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = 0.7f,
+            onValueChange = {},
+            enabled = false,
+            modifier = Modifier.padding(start = 40.dp)
+        )
+        Text(
+            text = "70% (preview only; boost not applied)",
+            modifier = Modifier.padding(start = 40.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/* ---------- Profile header ---------- */
+
 @Composable
 private fun UserProfileHeader(currentUser: User?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Avatar circle: if logged in, show photo or empty colored circle; if not logged in, empty circle (no icon)
         Box(
             modifier = Modifier
                 .size(48.dp)
@@ -137,16 +412,14 @@ private fun UserProfileHeader(currentUser: User?) {
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
-            if (currentUser != null && currentUser.photoUrl != null) {
+            if (currentUser?.photoUrl != null) {
                 AsyncImage(
                     model = currentUser.photoUrl,
                     contentDescription = "Profile photo",
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            // No icon when not logged in, and no icon when logged in without photoUrl (only background)
         }
-
         Column {
             if (currentUser != null) {
                 Text(
@@ -173,41 +446,89 @@ private fun UserProfileHeader(currentUser: User?) {
     }
 }
 
-data class MenuItem(
-    val label: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val onClick: () -> Unit,
-    val enabled: Boolean = true  // ← new property, default true
-)
+/* ---------- Helpers ---------- */
 
-@Composable
-fun MenuItemRow(item: MenuItem) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .let { modifier ->
-                if (item.enabled) {
-                    modifier.clickable { item.onClick() }
-                } else {
-                    modifier
-                }
-            }
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = item.icon,
-            contentDescription = item.label,
-            tint = if (item.enabled) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-            modifier = Modifier.size(24.dp)
+private fun openExternalUrl(context: Context, url: String) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(
-            text = item.label,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (item.enabled) MaterialTheme.colorScheme.onSurfaceVariant
-            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No app is available to open this link", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun sendContactEmail(
+    context: Context,
+    option: ContactOption,
+    versionName: String,
+    deviceInfo: String
+) {
+    val (subject, body) = when (option) {
+        ContactOption.GENERAL -> "Jazzli Support Request" to
+                """
+            Dear Jazzli,                      
+            
+            {Write you message here}
+            
+            Jazzli version: $versionName
+            Device: $deviceInfo
+            """.trimIndent()
+
+        ContactOption.FEATURE -> "Jazzli Feature Request" to
+                """
+            Dear Jazzli,        
+            
+            I’m reaching out to share an idea for a new feature:
+                                
+            Jazzli version: $versionName
+            Device: $deviceInfo
+            """.trimIndent()
+
+        ContactOption.BUG -> "Jazzli Bug Report" to
+                """
+            Dear Jazzli,          
+                    
+            About this Bug:
+
+            Steps to Reproduce:
+
+            Expected Results:
+
+            Actual Results:
+
+            screenshots:
+
+            Jazzli version: $versionName
+            Device: $deviceInfo
+            """.trimIndent()
+    }
+
+    val mailto = "mailto:sarrjazzlibrary@gmail.com" +
+            "?subject=" + Uri.encode(subject) +
+            "&body="    + Uri.encode(body)
+
+    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse(mailto)).apply {
+        putExtra(Intent.EXTRA_EMAIL, arrayOf("sarrjazzlibrary@gmail.com"))
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // Fallback: open Gmail in the browser composer.
+        val web = "https://mail.google.com/mail/?view=cm&fs=1" +
+                "&to="      + Uri.encode("sarrjazzlibrary@gmail.com") +
+                "&su="      + Uri.encode(subject) +
+                "&body="    + Uri.encode(body)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(web))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
 }
+
+

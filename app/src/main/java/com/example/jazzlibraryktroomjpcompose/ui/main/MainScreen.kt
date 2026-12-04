@@ -113,6 +113,8 @@
     import android.content.Intent
     import android.net.Uri
     import androidx.compose.ui.draw.shadow
+    import androidx.compose.animation.core.animateFloatAsState
+    import androidx.compose.animation.core.tween
 
 
     enum class AlbumGridTab { MAIN, FEATURED }
@@ -163,8 +165,11 @@
         val showError by viewModel.showError.collectAsState()
         val errorMessage by viewModel.errorMessage.collectAsState()
 
-        val leftDrawerOffset by animateDpAsState(
-            targetValue = if (leftDrawerState == DrawerState.OPEN) 0.dp else (-320).dp
+// Keep the drawer in the composition through the close animation.
+        val drawerProgress = animateFloatAsState(
+            targetValue = if (leftDrawerState == DrawerState.OPEN) 1f else 0f,
+            animationSpec = tween(durationMillis = 250),
+            label = "leftDrawerProgress"
         )
 
         val context = LocalContext.current
@@ -961,45 +966,48 @@
                 }
 
                 // ----- LEFT DRAWER with scrim -----
-                if (leftDrawerState == DrawerState.OPEN) {
-                    // Scrim - fills whole screen and closes drawer on tap
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                viewModel.toggleLeftDrawer()
-                            }
-                            .zIndex(7f)
-                    )
+                // ----- LEFT DRAWER with scrim (always composed, animated in draw/layout phase) -----
+                val isDrawerOpen = leftDrawerState == DrawerState.OPEN
 
-                    // Drawer content
-                    LeftDrawer(
-                        isOpen = true,
-                        onClose = {  },
-                        onRefreshClick = { viewModel.safeRefreshDataFromAPI() },
-                        onClearHistoryClick = {
-                            playerViewModel.closePlayer()
-                            viewModel.clearHistory()
-                        },
-                        onLoginClick = {
-                            showLoginScreen = true
-                            //viewModel.toggleLeftDrawer()
-                        },
-                        onAboutClick = {
-                            showAboutScreen = true
-                            //viewModel.toggleLeftDrawer()
-                        },
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(280.dp)
-                            .offset(x = leftDrawerOffset)
-                            .zIndex(8f)
-                    )
-                }
+// Scrim: only intercepts touches while the drawer is open
+                // Scrim: pointer handling exists ONLY while the drawer is open
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = drawerProgress.value }
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                        .then(
+                            if (isDrawerOpen) {
+                                Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { viewModel.toggleLeftDrawer() }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .zIndex(7f)
+                )
+
+                LeftDrawer(
+                    isOpen = isDrawerOpen,
+                    onClose = { viewModel.toggleLeftDrawer() },
+                    onRefreshClick = { viewModel.safeRefreshDataFromAPI() },
+                    onClearHistoryClick = {
+                        playerViewModel.closePlayer()
+                        viewModel.clearHistory()
+                    },
+                    onLoginClick = { showLoginScreen = true },
+                    onAboutClick = { showAboutScreen = true },
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(280.dp)
+                        .graphicsLayer {
+                            // slides by exactly its own width, no hard-coded -320.dp
+                            translationX = -(1f - drawerProgress.value) * size.width
+                        }
+                        .zIndex(8f)
+                )
 
                 YouTubeLikeBottomSheet(
                     viewModel = viewModel,
