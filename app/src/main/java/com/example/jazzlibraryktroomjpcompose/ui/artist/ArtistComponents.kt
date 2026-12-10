@@ -103,6 +103,8 @@ import android.widget.Toast
 import androidx.compose.foundation.border
 import com.example.jazzlibraryktroomjpcompose.ui.common.components.AdaptivePageIndicator
 import com.example.jazzlibraryktroomjpcompose.ui.common.components.LineIndicator
+import androidx.compose.foundation.shape.CircleShape
+import com.example.jazzlibraryktroomjpcompose.ui.common.components.SkeletonBlock
 
 @Composable
 fun ArtistContent(
@@ -211,6 +213,12 @@ fun ArtistContent(
             "ArtistContent",
             "Calling SingleArtistView with initialSelectedAlbum = ${selectedAlbum?.title}"
         )
+        return
+    }
+
+    // ── NEW: skeleton while the filter is being applied in grid mode ──
+    if (filterState.isFiltering) {
+        ArtistGridSkeleton(modifier = modifier)
         return
     }
 
@@ -1017,5 +1025,121 @@ private fun SortButton(
             fontWeight = FontWeight.Bold,
             color = textColor
         )
+    }
+}
+
+@Composable
+fun ArtistGridSkeleton(
+    modifier: Modifier = Modifier
+) {
+    // Mirrors the grid layout in ArtistContent:
+    //   Card(elevation = 4.dp, RoundedCornerShape(12.dp))
+    //     Column(horizontal 8.dp padding, spacedBy 8.dp)
+    //       grid section: Column(horizontal 4.dp, vertical 8.dp) — matches Pager contentPadding
+    //         4 rows × 2 columns of 80.dp cards, 8.dp gaps
+    //       bottom row: dots + two sort buttons
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // 4×2 grid of 80.dp cards
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (row in 0 until 4) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                repeat(2) {
+                                    ArtistCardSkeleton(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(80.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Bottom row: pager area + one area for both sort buttons
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .weight(1f)          // takes all remaining width
+                                .height(28.dp),
+                            shape = RoundedCornerShape(6.dp)
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        SkeletonBlock(
+                            modifier = Modifier.size(width = 74.dp, height = 28.dp),
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistCardSkeleton(
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Identicon area (square)
+        SkeletonBlock(
+            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(4.dp)   // RectangleShape for sharp corners
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            // Artist name
+            SkeletonBlock(
+                modifier = Modifier
+                    .fillMaxWidth(0.85f)
+                    .height(14.dp),
+                shape = RoundedCornerShape(4.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            // Attribution line
+            SkeletonBlock(
+                modifier = Modifier
+                    .fillMaxWidth(0.55f)
+                    .height(10.dp),
+                shape = RoundedCornerShape(4.dp)
+            )
+        }
     }
 }
