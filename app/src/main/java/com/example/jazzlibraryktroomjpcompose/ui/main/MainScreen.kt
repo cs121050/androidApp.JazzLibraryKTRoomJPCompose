@@ -115,6 +115,9 @@
     import androidx.compose.ui.draw.shadow
     import androidx.compose.animation.core.animateFloatAsState
     import androidx.compose.animation.core.tween
+    import androidx.compose.animation.Crossfade
+    import androidx.compose.runtime.saveable.rememberSaveable
+
 
 
     enum class AlbumGridTab { MAIN, FEATURED }
@@ -313,9 +316,7 @@
             }
         }
 
-        if (loadingState == LoadingState.LOADING && uiState.videos.isEmpty()) {
-            LoadingScreen()
-        } else {
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -561,21 +562,42 @@
                                 if (!isFullscreen) {
                                     //depending of witch tab of the toolbarbox is selected give me the relevant screen
                                     when (currentTab) {
-                                        MainTab.VIDEOS -> VideoListContent(
-                                            listState = listState,
-                                            onRefresh = { viewModel.safeRefreshDataFromAPI() },
-                                            onActiveCardBoundsChanged = { cardId, rootPosition, size ->
-                                                if (cardId == playerStableState.activeCardId) {
-                                                    activeCardRelativePosition = rootPosition - contentBoxRootPosition
-                                                    activeCardSize = size
+                                        MainTab.VIDEOS -> {
+                                            // Flips true exactly once, the first time both the video flow has emitted
+                                            // AND the initial filter pass has finished. After that, never show skeleton again.
+                                            var initialLoadComplete by rememberSaveable { mutableStateOf(false) }
+                                            LaunchedEffect(uiState.hasLoadedVideos, filterState.isFiltering) {
+                                                if (uiState.hasLoadedVideos && !filterState.isFiltering) {
+                                                    initialLoadComplete = true
                                                 }
-                                            },
-                                            onCardTitleClick = { videoId ->
-                                                viewModel.onCardTitleClick(
-                                                    videoId
-                                                )
                                             }
-                                        )
+
+                                            val showSkeleton = !initialLoadComplete && loadingState != LoadingState.ERROR
+
+                                            Crossfade(
+                                                targetState = showSkeleton,
+                                                animationSpec = tween(durationMillis = 300),
+                                                label = "videoListCrossfade"
+                                            ) { isSkeleton ->
+                                                if (isSkeleton) {
+                                                    VideoListSkeleton()
+                                                } else {
+                                                    VideoListContent(
+                                                        listState = listState,
+                                                        onRefresh = { viewModel.safeRefreshDataFromAPI() },
+                                                        onActiveCardBoundsChanged = { cardId, rootPosition, size ->
+                                                            if (cardId == playerStableState.activeCardId) {
+                                                                activeCardRelativePosition = rootPosition - contentBoxRootPosition
+                                                                activeCardSize = size
+                                                            }
+                                                        },
+                                                        onCardTitleClick = { videoId ->
+                                                            viewModel.onCardTitleClick(videoId)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
 //                                            * ALBUMS SCREEN HIDDEN FOR v1.0.0 GOOGLE PLAY RELEASE
 //                                            * ============================================================
 //                                            * AlbumsListContent is never rendered in this release.
@@ -1040,7 +1062,7 @@
                     }
                 }
             }
-        }
+
     }
 
     @Composable

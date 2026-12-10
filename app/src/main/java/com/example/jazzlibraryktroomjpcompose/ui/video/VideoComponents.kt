@@ -70,6 +70,8 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.example.jazzlibraryktroomjpcompose.ui.common.components.SkeletonBlock
+import androidx.compose.foundation.shape.CircleShape   // add near the other shape imports
 
 @Composable
 fun VideoListContent(
@@ -387,6 +389,106 @@ fun VideoCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(artist.fullName, style = MaterialTheme.typography.labelMedium)
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VideoListSkeleton(
+    modifier: Modifier = Modifier,
+    cardCount: Int = 3
+) {
+    // Matches VideoListContent's LazyColumn: no padding, 16.dp between cards.
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(cardCount) {
+            VideoCardSkeleton()
+        }
+    }
+}
+
+@Composable
+private fun VideoCardSkeleton() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(4.dp),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 12.dp)
+        ) {
+            // Title row — same Row/SpaceBetween as VideoCard.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBlock(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(24.dp),          // titleMedium line height
+                    shape = RoundedCornerShape(6.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Thumbnail — same 200.dp height + 8.dp rounded clip.
+            // Faded play icon preserves the real card's silhouette.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(RoundedCornerShape(8.dp))
+            ) {
+                SkeletonBlock(modifier = Modifier.fillMaxSize())
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(42.dp),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                )
+            }
+
+            // Artists row — 8.dp gap, chip 32.dp tall (20.dp icon + 6.dp vert. padding × 2),
+            // horizontal 12.dp padding, 16.dp corner radius — identical to VideoCard chips.
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                repeat(2) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            SkeletonBlock(
+                                modifier = Modifier.size(20.dp),
+                                shape = CircleShape
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            SkeletonBlock(
+                                modifier = Modifier
+                                    .width(48.dp)
+                                    .height(16.dp),  // labelMedium line height
+                                shape = RoundedCornerShape(4.dp)
+                            )
                         }
                     }
                 }

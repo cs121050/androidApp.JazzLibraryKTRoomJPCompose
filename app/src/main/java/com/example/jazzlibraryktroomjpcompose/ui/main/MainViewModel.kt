@@ -506,8 +506,13 @@ class MainViewModel @Inject constructor(
                     ) { videos, shouldRandomise, _ ->
                         if (shouldRandomise) videos.shuffled() else videos
                     }.collect { randomisedVideos ->
-                        _uiState.update { it.copy(videos = randomisedVideos) }
+                    _uiState.update {
+                        it.copy(
+                            videos = randomisedVideos,
+                            hasLoadedVideos = true
+                        )
                     }
+                }
                 },
                 launch {
                     albumRepository.getAllAlbums().collect { albums ->
@@ -1096,6 +1101,7 @@ data class MainUiState(
     val availableTypes: List<com.example.jazzlibraryktroomjpcompose.domain.models.Type> = emptyList(),
     val availableVideoContainsArtists: List<com.example.jazzlibraryktroomjpcompose.domain.models.VideoContainsArtist> = emptyList(),
     val availableAlbumContainsArtists: List<com.example.jazzlibraryktroomjpcompose.domain.models.AlbumContainsArtist> = emptyList(),
+    val hasLoadedVideos: Boolean = false,
     val isLoading: Boolean = false, // General UI loading (any operation) (USER POINT OF VIEW LOADING)
     val errorMessage: String? = null
 )
