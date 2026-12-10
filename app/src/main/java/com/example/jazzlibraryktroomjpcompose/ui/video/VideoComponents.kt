@@ -93,8 +93,17 @@ fun VideoListContent(
     val currentFilterPathId by viewModel.currentFilterPathId.collectAsState()
     val currentTab by viewModel.currentTab.collectAsState()
 
+    val videoShuffleVersion by viewModel.videoShuffleVersion.collectAsState()
+
+
     val videosToShow = if (filterState.currentFilterPath.isEmpty())
         uiState.videos else uiState.filteredVideos
+
+    LaunchedEffect(videoShuffleVersion, videosToShow) {
+        if (videoShuffleVersion > 0 && videosToShow.isNotEmpty()) {
+            listState.scrollToItem(0)
+        }
+    }
 
     // Find the index of the currently active video card
     val activeCardIndex = videosToShow.indexOfFirst { it.locationId == playerUiState.activeCardId }

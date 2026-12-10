@@ -34,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.jazzlibraryktroomjpcompose.ui.audio.GlobalAudioEffectsController
 import com.example.jazzlibraryktroomjpcompose.ui.audio.GlobalAudioEffectStatus
 import kotlin.math.roundToInt
+import androidx.compose.ui.window.Popup
+import kotlinx.coroutines.delay
 
 private enum class ContactOption { GENERAL, FEATURE, BUG }
 
@@ -377,6 +379,7 @@ private fun SoundBoostRow() {
 
     val effectStatus by GlobalAudioEffectsController.status.collectAsState()
 
+
     fun saveSettings() {
         preferences.edit()
             .putBoolean("enabled", enabled)
@@ -388,184 +391,128 @@ private fun SoundBoostRow() {
             .apply()
     }
 
+    var showUnsupportedMessage by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showUnsupportedMessage) {
+        if (showUnsupportedMessage) {
+            delay(5_000)
+            showUnsupportedMessage = false
+        }
+    }
+
     LaunchedEffect(enabled) {
         if (enabled) {
+            // Probe support first; only show the message if the device can't do it.
             if (!GlobalAudioEffectsController.enable()) {
-                enabled = false
                 saveSettings()
-            } else {
-                GlobalAudioEffectsController.setMasterPercent(boost)
-                GlobalAudioEffectsController.setBassPercent(bass)
-                GlobalAudioEffectsController.setMidPercent(mid)
-                GlobalAudioEffectsController.setTreblePercent(treble)
+                showUnsupportedMessage = true
+                return@LaunchedEffect
             }
+            // Apply EQ bands first — they are instant and don't disturb the swell.
+            GlobalAudioEffectsController.setBassPercent(bass)
+            GlobalAudioEffectsController.setMidPercent(mid)
+            GlobalAudioEffectsController.setTreblePercent(treble)
+            // Master gain dips to silence then swells to boost over 1.5 s.
+            GlobalAudioEffectsController.applyEnabledWithSwell(true, boost)
         } else {
-            GlobalAudioEffectsController.disable()
+            // Master gain dips to silence then swells to natural level, then disables.
+            GlobalAudioEffectsController.applyEnabledWithSwell(false, 50f)
         }
     }
 
 
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.VolumeUp,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.width(16.dp))
-
-            Text(
-                text = "Sound boost",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Switch(
-                checked = enabled,
-                onCheckedChange = { checked ->
-                    enabled = checked
-                    saveSettings()
-                }
-            )
-        }
-
+    Box {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    start = 40.dp,
-                    end =  0.dp,
-                    top = 2.dp
-                )
+                .padding(horizontal = 8.dp, vertical = 10.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.VolumeUp,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-        val effectStatus by GlobalAudioEffectsController.status.collectAsState()
+                Spacer(Modifier.width(16.dp))
+
+                Text(
+                    text = "Sound boost",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = { checked ->
+                        enabled = checked
+                        saveSettings()
+                    }
+                )
+            }
 
 
-        Text(
-            text = "Warning: Global audio effects may affect other apps and can cause distortion.",
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (effectStatus == GlobalAudioEffectStatus.UNSUPPORTED) {
-            Text(
-                text = "Audio effects are unsupported on this device.",
-                modifier = Modifier.padding(start = 40.dp, top = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 40.dp,
+                        end = 0.dp,
+                        top = 2.dp
+                    )
+            ) {
+
+                val effectStatus by GlobalAudioEffectsController.status.collectAsState()
+
+
+                Text(
+                    text = "Warning: Global audio effects may affect other apps and can cause distortion.",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+
+                // The boost slider stays visible while off, but is disabled.
+                SoundBoostBar(
+                    label = "Boost",
+                    value = boost,
+                    enabled = enabled,
+                    outputPercent = (boost * 2f).roundToInt(),
+                    compact = false,
+                    onValueChange = { newValue ->
+                        boost = newValue.coerceIn(50f, 100f)
+
+                        // Master boost also raises all three EQ bands together.
+                        val linkedBandValue = boost
+                        bass = linkedBandValue
+                        mid = linkedBandValue
+                        treble = linkedBandValue
+
+                        if (enabled) {
+                            GlobalAudioEffectsController.setMasterPercent(boost)
+                            GlobalAudioEffectsController.setBassPercent(bass)
+                            GlobalAudioEffectsController.setMidPercent(mid)
+                            GlobalAudioEffectsController.setTreblePercent(treble)
+                        }
+                        saveSettings()
+                    }
+                )
+            }
         }
 
-
-        // The boost slider stays visible while off, but is disabled.
-        SoundBoostBar(
-            label = "Boost",
-            value = boost,
-            enabled = enabled,
-            outputPercent = (boost * 2f).roundToInt(),
-            compact = false,
-            onValueChange = { newValue ->
-                boost = newValue.coerceIn(50f, 100f)
-
-                // Master boost also raises all three EQ bands together.
-                val linkedBandValue = boost
-                bass = linkedBandValue
-                mid = linkedBandValue
-                treble = linkedBandValue
-
-                if (enabled) {
-                    GlobalAudioEffectsController.setMasterPercent(boost)
-                    GlobalAudioEffectsController.setBassPercent(bass)
-                    GlobalAudioEffectsController.setMidPercent(mid)
-                    GlobalAudioEffectsController.setTreblePercent(treble)
+        if (showUnsupportedMessage) {
+            Popup(alignment = Alignment.BottomCenter) {
+                Snackbar {
+                    Text("Audio effects are unsupported on this device.")
                 }
-                saveSettings()
             }
-        )
-//
-//        IconButton(
-//            onClick = {
-//                expanded = !expanded
-//                saveSettings()
-//            },
-//            modifier = Modifier
-//                .align(Alignment.CenterHorizontally)
-//                .size(36.dp)
-//        ) {
-//            Icon(
-//                imageVector = if (expanded) {
-//                    Icons.Default.ExpandLess
-//                } else {
-//                    Icons.Default.ExpandMore
-//                },
-//                contentDescription = if (expanded) {
-//                    "Hide equalizer bands"
-//                } else {
-//                    "Show equalizer bands"
-//                }
-//            )
-//        }
-//
-//        if (expanded) {
-//            SoundBoostBar(
-//                label = "Bass",
-//                value = bass,
-//                enabled = enabled,
-//                outputPercent = null,
-//                compact = true,
-//                onValueChange = { value ->
-//                    bass = value.coerceIn(50f, 100f)
-//                    if (enabled) {
-//                        GlobalAudioEffectsController.setBassPercent(bass)
-//                    }
-//                    saveSettings()
-//                }
-//            )
-//
-//            SoundBoostBar(
-//                label = "Mid",
-//                value = mid,
-//                enabled = enabled,
-//                outputPercent = null,
-//                compact = true,
-//                onValueChange = { value ->
-//                    mid = value.coerceIn(50f, 100f)
-//                    if (enabled) {
-//                        GlobalAudioEffectsController.setMidPercent(mid)
-//                    }
-//                    saveSettings()
-//                }
-//            )
-//
-//            SoundBoostBar(
-//                label = "Treble",
-//                value = treble,
-//                enabled = enabled,
-//                outputPercent = null,
-//                compact = true,
-//                onValueChange = { value ->
-//                    treble = value.coerceIn(50f, 100f)
-//                    if (enabled) {
-//                        GlobalAudioEffectsController.setTreblePercent(treble)
-//                    }
-//                    saveSettings()
-//                }
-//            )
-//        }
-      }
-
+        }
     }
 }
 
@@ -759,158 +706,6 @@ private fun sendContactEmail(
             Intent(Intent.ACTION_VIEW, Uri.parse(web))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    }
-}
-
-
-@Composable
-fun SoundBoostControl() {
-    val context = LocalContext.current
-    val preferences = remember(context) {
-        context.getSharedPreferences("sound_boost_settings", Context.MODE_PRIVATE)
-    }
-
-    var enabled by rememberSaveable {
-        mutableStateOf(
-            preferences.getBoolean("enabled", false)
-        )
-    }
-
-    var master by rememberSaveable {
-        mutableFloatStateOf(
-            preferences.getFloat("master", 50f).coerceIn(50f, 100f)
-        )
-    }
-
-    var bass by rememberSaveable {
-        mutableFloatStateOf(
-            preferences.getFloat("bass", 50f).coerceIn(50f, 100f)
-        )
-    }
-
-    var mid by rememberSaveable {
-        mutableFloatStateOf(
-            preferences.getFloat("mid", 50f).coerceIn(50f, 100f)
-        )
-    }
-
-    var treble by rememberSaveable {
-        mutableFloatStateOf(
-            preferences.getFloat("treble", 50f).coerceIn(50f, 100f)
-        )
-    }
-
-
-    fun savePreferences() {
-        preferences.edit()
-            .putBoolean("enabled", enabled)
-            .putFloat("master", master)
-            .putFloat("bass", bass)
-            .putFloat("mid", mid)
-            .putFloat("treble", treble)
-            .apply()
-    }
-
-    LaunchedEffect(enabled) {
-        if (enabled) {
-            if (!GlobalAudioEffectsController.enable()) {
-                enabled = false
-                savePreferences()
-            } else {
-                GlobalAudioEffectsController.setMasterPercent(master)
-                GlobalAudioEffectsController.setBassPercent(bass)
-                GlobalAudioEffectsController.setMidPercent(mid)
-                GlobalAudioEffectsController.setTreblePercent(treble)
-            }
-        } else {
-            GlobalAudioEffectsController.disable()
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.VolumeUp,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.width(16.dp))
-
-            Text(
-                text = "Sound boost",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Switch(
-                checked = enabled,
-                onCheckedChange = { checked ->
-                    enabled = checked
-                    savePreferences()
-                }
-            )
-        }
-
-        if (enabled) {
-            SoundBoostSlider(
-                label = "Boost",
-                value = master,
-                enabled = enabled
-            ) { value ->
-                master = value
-                bass = value
-                mid = value
-                treble = value
-                GlobalAudioEffectsController.setMasterPercent(value)
-                savePreferences()
-            }
-
-            SoundBoostSlider(
-                label = "Bass",
-                value = bass,
-                enabled = enabled
-            ) { value ->
-                bass = value
-                GlobalAudioEffectsController.setBassPercent(value)
-                savePreferences()
-            }
-
-            SoundBoostSlider(
-                label = "Mid",
-                value = mid,
-                enabled = enabled
-            ) { value ->
-                mid = value
-                GlobalAudioEffectsController.setMidPercent(value)
-                savePreferences()
-            }
-
-            SoundBoostSlider(
-                label = "Treble",
-                value = treble,
-                enabled = enabled
-            ) { value ->
-                treble = value
-                GlobalAudioEffectsController.setTreblePercent(value)
-                savePreferences()
-            }
-
-            Text(
-                text = "Global device effects may affect other apps. 100% does not guarantee a safe speaker level.",
-                modifier = Modifier.padding(start = 40.dp, top = 6.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 

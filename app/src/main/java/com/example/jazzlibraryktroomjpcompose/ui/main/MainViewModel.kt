@@ -55,6 +55,8 @@ class MainViewModel @Inject constructor(
     private val remoteConfigUseCase: RemoteConfigUseCase
 ) : ViewModel() {
 
+
+
     private var lastBackPressTime = 0L
 
     // UI State
@@ -88,7 +90,9 @@ class MainViewModel @Inject constructor(
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     private val refreshTrigger = MutableStateFlow(0)
+    val videoShuffleVersion: StateFlow<Int> = refreshTrigger.asStateFlow()
 
+    
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
