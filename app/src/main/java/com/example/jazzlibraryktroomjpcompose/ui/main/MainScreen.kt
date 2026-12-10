@@ -565,14 +565,12 @@
                                         MainTab.VIDEOS -> {
                                             // Flips true exactly once, the first time both the video flow has emitted
                                             // AND the initial filter pass has finished. After that, never show skeleton again.
-                                            var initialLoadComplete by rememberSaveable { mutableStateOf(false) }
-                                            LaunchedEffect(uiState.hasLoadedVideos, filterState.isFiltering) {
-                                                if (uiState.hasLoadedVideos && !filterState.isFiltering) {
-                                                    initialLoadComplete = true
-                                                }
-                                            }
 
-                                            val showSkeleton = !initialLoadComplete && loadingState != LoadingState.ERROR
+
+                                            val showSkeleton =
+                                                !uiState.hasLoadedVideos &&
+                                                        !filterState.isFiltering &&
+                                                        loadingState != LoadingState.ERROR
 
                                             Crossfade(
                                                 targetState = showSkeleton,
