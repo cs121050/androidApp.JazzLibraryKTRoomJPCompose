@@ -143,29 +143,16 @@ fun VideoListContent(
     }
 
     if (filterState.isFiltering) {
-        Box(
-            modifier = modifier,
-            contentAlignment = Alignment.Center
+        // Same skeleton used during initial load — re-used here so every filter
+        // change shows the card-shaped placeholder instead of a generic spinner.
+        VideoListSkeleton(modifier = modifier)
+    } else if (videosToShow.isEmpty()) {
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator()
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Applying filters...")
-            }
-        }
-    } else {
-        if (videosToShow.isEmpty()) {
-            LazyColumn(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                item {
-
-
+            item {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -275,7 +262,6 @@ fun VideoListContent(
 
         }
     }
-}
 
 @Composable
 fun VideoCard(
