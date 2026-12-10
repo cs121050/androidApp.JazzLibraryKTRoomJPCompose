@@ -22,8 +22,8 @@ fun SkeletonBlock(
 ) {
     val transition = rememberInfiniteTransition(label = "skeleton")
     val alpha by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.85f,
+        initialValue = 0.02f,
+        targetValue = 0.12f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 850),
             repeatMode = RepeatMode.Reverse
@@ -33,8 +33,10 @@ fun SkeletonBlock(
 
     Box(
         modifier = modifier.background(
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
             shape = shape
         )
     )
 }
+
+
