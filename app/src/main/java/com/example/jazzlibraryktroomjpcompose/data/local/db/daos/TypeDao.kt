@@ -12,10 +12,17 @@ interface TypeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertType(type: TypeRoomEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAllTypes(types: List<TypeRoomEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingTypes(types: List<TypeRoomEntity>)
 
+    @Update
+    suspend fun updateTypes(types: List<TypeRoomEntity>)
 
+    @Transaction
+    suspend fun insertAllTypes(types: List<TypeRoomEntity>) {
+        insertMissingTypes(types)
+        updateTypes(types)
+    }
 
     @Update
     suspend fun updateType(type: TypeRoomEntity)

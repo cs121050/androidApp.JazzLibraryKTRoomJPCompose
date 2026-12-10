@@ -3,6 +3,7 @@ package com.example.jazzlibraryktroomjpcompose.data.local.db.daos
 import androidx.room.*
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.DurationRoomEntity
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.DurationWithVideoCount
+import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.TypeRoomEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -11,9 +12,17 @@ interface DurationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDuration(duration: DurationRoomEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAllDurations(durations: List<DurationRoomEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingDurations(durations: List<DurationRoomEntity>): List<Long>
 
+    @Update
+    suspend fun updateDurations(durations: List<DurationRoomEntity>)
+
+    @Transaction
+    suspend fun insertAllDurations(durations: List<DurationRoomEntity>) {
+        insertMissingDurations(durations)
+        updateDurations(durations)
+    }
 
 
     @Update

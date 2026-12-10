@@ -2,6 +2,7 @@ package com.example.jazzlibraryktroomjpcompose.data.local.db.daos
 
 import androidx.room.*
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.ArtistWithVideoCount
+import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.DurationRoomEntity
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.InstrumentRoomEntity
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.InstrumentWithVideoCount
 import kotlinx.coroutines.flow.Flow
@@ -12,10 +13,17 @@ interface InstrumentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertInstrument(instrument: InstrumentRoomEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAllInstruments(instruments: List<InstrumentRoomEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingInstruments(instruments: List<InstrumentRoomEntity>): List<Long>
 
+    @Update
+    suspend fun updateInstruments(instruments: List<InstrumentRoomEntity>)
 
+    @Transaction
+    suspend fun insertAllInstruments(instruments: List<InstrumentRoomEntity>) {
+        insertMissingInstruments(instruments)
+        updateInstruments(instruments)
+    }
 
 
 
