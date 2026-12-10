@@ -364,7 +364,27 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    // NEW: Check if database has data, load from API only if empty
+    private suspend fun clearFiltersBeforeSync() {
+        // Drop forward history, like the existing clearFilters() behavior.
+        if (currentStateTimestamp > 0L) {
+            filterPathRepository.deleteAllNewerThan(currentStateTimestamp)
+        }
+
+        // Save an empty path as the new active state.
+        val newId = filterPathRepository.insertFilterPathAndGetId(emptyList())
+        val latestMeta = filterPathRepository.getLatestFilterPathWithMeta()
+
+        _currentFilterPathId.value = latestMeta?.id ?: newId.toInt()
+        currentStateTimestamp = latestMeta?.timestamp ?: System.currentTimeMillis()
+
+        _currentFilterPath.value = emptyList()
+        _filterState.update { it.copy(currentFilterPath = emptyList()) }
+        applyFiltersFromPath(emptyList())
+
+        loadEnrichedHistory()
+    }
+
+        // NEW: Check if database has data, load from API only if empty
     private fun checkAndLoadData() {
         viewModelScope.launch {
             _loadingState.value = LoadingState.LOADING
@@ -444,6 +464,9 @@ class MainViewModel @Inject constructor(
                     _loadingState.value = LoadingState.SUCCESS
                     return@launch
                 }
+
+                // Reset the active filter path before starting sync.
+                clearFiltersBeforeSync()
 
                 val result = jazzRepository.refreshDataPrimary()
 
