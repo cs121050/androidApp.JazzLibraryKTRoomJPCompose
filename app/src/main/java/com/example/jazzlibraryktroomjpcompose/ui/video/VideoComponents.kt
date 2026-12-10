@@ -457,7 +457,7 @@ private fun VideoCardSkeleton() {
                     modifier = Modifier
                         .align(Alignment.Center)
                         .size(42.dp),
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                 )
             }
 

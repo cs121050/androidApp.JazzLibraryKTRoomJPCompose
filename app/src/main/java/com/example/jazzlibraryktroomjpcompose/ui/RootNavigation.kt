@@ -34,7 +34,7 @@ fun RootNavigation() {
 
     LaunchedEffect(isTosAccepted) {
         if (isTosAccepted == false) {
-            delay(500)
+            //delay(500)
             showTosDialog = true
         }
     }
