@@ -35,7 +35,11 @@ firebaseBom = "32.7.0"      # Latest stable Firebase BoM (Bill of Materials)[ref
 play-services-auth = "21.3.0" # Latest Google Play Services Auth (for Google Sign-In)[reference:2]
 google-services = "4.4.0"    # Google Services Gradle plugin
 
-firebase-crashlytics-gradle = "3.0.2"   # Crashlytics Gradle plugin
+firebase-crashlytics-gradle = "3.0.2"
+animationCore = "1.12.1"   # Crashlytics Gradle plugin
+
+playServicesCastFramework = "22.1.0"
+mediarouter = "1.7.0"
 
 [libraries]
 # This table defines library dependencies referenced by alias, specifying group, name, and version reference.
@@ -113,6 +117,12 @@ firebase-config-ktx = { module = "com.google.firebase:firebase-config-ktx" }
 firebase-config = { module = "com.google.firebase:firebase-config" }
 
 firebase-crashlytics-ktx = { module = "com.google.firebase:firebase-crashlytics-ktx" }
+androidx-compose-animation-core = { group = "androidx.compose.animation", name = "animation-core", version.ref = "animationCore" }
+
+play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "playServicesCastFramework" }
+androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
+
+coil-gif = { module = "io.coil-kt:coil-gif", version.ref = "coil" }
 
 [plugins]
 # This table defines Gradle plugins with their IDs and version references.
@@ -123,5 +133,7 @@ dagger-hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hi
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 # Google Services Gradle plugin
 google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
+
+
 
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebase-crashlytics-gradle" }

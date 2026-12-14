@@ -65,6 +65,12 @@ abstract class RepositoryModule {
     @Singleton
     abstract fun bindSearchHistoryRepository(impl: SearchHistoryRepositoryImpl): SearchHistoryRepository
 
+    @Binds
+    @Singleton
+    abstract fun bindPlaylistRepository(
+        impl: PlaylistRepositoryImpl
+    ): PlaylistRepository
+
     companion object {
         // Provide JazzRepositoryImpl as a concrete class for bootstrap operations
         @Provides
