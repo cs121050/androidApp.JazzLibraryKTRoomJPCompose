@@ -2,62 +2,62 @@ package com.example.jazzlibraryktroomjpcompose.domain.models
 
 data class FilterPath(
     val autoIncrementId: Int = 0,
-    val categoryId: Int, // 1=instrument, 2=artist, 3=duration, 4=type
+    val categoryId: Int,
     val entityId: Int,
-    val entityName: String
+    val entityName: String,
+    val playlistId: Long? = null
 ) {
-
-
-    // ✅ BUSINESS LOGIC in domain class methods
     val categoryName: String
-        get() = when (categoryId) {
-            CATEGORY_INSTRUMENT -> "Instrument"
-            CATEGORY_ARTIST -> "Artist"
-            CATEGORY_DURATION -> "Duration"
-            CATEGORY_TYPE -> "Type"
-            else -> "Unknown"
-        }
+        get() = CATEGORIES.find { it.first == categoryId }?.second ?: "Unknown"
 
     val displayInfo: String
-        get() = "$categoryName: $entityName (ID: $entityId)"
+        get() = if (categoryId == CATEGORY_PLAYLIST) {
+            "$categoryName: $entityName (ID: $playlistId)"
+        } else {
+            "$categoryName: $entityName (ID: $entityId)"
+        }
 
     companion object {
         const val CATEGORY_INSTRUMENT = 1
         const val CATEGORY_ARTIST = 2
         const val CATEGORY_DURATION = 3
         const val CATEGORY_TYPE = 4
-        const val CATEGORY_SEARCH = 99   // ← new
+        const val CATEGORY_PLAYLIST = 5
+        const val CATEGORY_SEARCH = 99
 
         val CATEGORIES = listOf(
             CATEGORY_INSTRUMENT to "Instrument",
             CATEGORY_ARTIST to "Artist",
             CATEGORY_DURATION to "Duration",
             CATEGORY_TYPE to "Type",
+            CATEGORY_PLAYLIST to "Playlist",
             CATEGORY_SEARCH to "Search"
         )
 
-        fun getCategoryName(categoryId: Int): String {
-            return CATEGORIES.find { it.first == categoryId }?.second ?: "Unknown"
-        }
+        fun getCategoryName(categoryId: Int): String =
+            CATEGORIES.find { it.first == categoryId }?.second ?: "Unknown"
 
         fun normalizeFilterPath(filters: List<FilterPath>): List<FilterPath> {
-            val searchFilters = filters.filter {
-                it.categoryId == CATEGORY_SEARCH
+            val searchFilters = filters.filter { it.categoryId == CATEGORY_SEARCH }
+            val playlistFilters = filters.filter { it.categoryId == CATEGORY_PLAYLIST }
+            val otherFilters = filters.filter {
+                it.categoryId != CATEGORY_SEARCH &&
+                        it.categoryId != CATEGORY_PLAYLIST
             }
 
-            val otherFilters = filters.filterNot {
-                it.categoryId == CATEGORY_SEARCH
-            }
-
-            return searchFilters + otherFilters
+            return searchFilters + playlistFilters + otherFilters
         }
     }
 
-    // For easy comparison and UI operations
-    fun isSameCategory(other: FilterPath): Boolean = this.categoryId == other.categoryId
-    fun isSameEntity(other: FilterPath): Boolean = this.categoryId == other.categoryId && this.entityId == other.entityId
+    fun isSameCategory(other: FilterPath): Boolean =
+        categoryId == other.categoryId
+
+    fun isSameEntity(other: FilterPath): Boolean =
+        if (categoryId == CATEGORY_PLAYLIST && other.categoryId == CATEGORY_PLAYLIST) {
+            playlistId == other.playlistId
+        } else {
+            categoryId == other.categoryId && entityId == other.entityId
+        }
 
     override fun toString(): String = displayInfo
-
-
 }
