@@ -42,6 +42,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
 
 @Composable
 fun FilterPathChip(
@@ -103,11 +105,14 @@ fun FilterPathChip(
     }
 }
 
+
+
 @Composable
 fun SearchChip(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Default.Search
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current.density
@@ -161,8 +166,8 @@ fun SearchChip(
                 .padding(horizontal = Dimens.chiptextHorizontalPadding)
         ) {
             Icon(
-                Icons.Default.Search,
-                contentDescription = "Search",
+                imageVector = icon,
+                contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = textColor
             )
@@ -189,6 +194,7 @@ fun ActiveFilterChipsRow(
     filterPath: List<FilterPath>,
     onMenuClick: () -> Unit,
     onChipClick: (categoryId: Int, entityId: Int, entityName: String) -> Unit,
+    onPlaylistChipClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -222,6 +228,12 @@ fun ActiveFilterChipsRow(
                         onClick = {
                             onChipClick(filter.categoryId, filter.entityId, filter.entityName)
                         }
+                    )
+                } else if (filter.categoryId == FilterPath.CATEGORY_PLAYLIST) {
+                    SearchChip(
+                        text = filter.entityName,
+                        onClick = onPlaylistChipClick,
+                        icon = PlaylistIcon
                     )
                 } else {
                     // Regular chip (instrument, artist, duration, type)

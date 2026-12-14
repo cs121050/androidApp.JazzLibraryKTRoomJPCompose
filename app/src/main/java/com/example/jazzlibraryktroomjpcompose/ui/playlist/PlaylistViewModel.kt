@@ -172,12 +172,27 @@ class PlaylistViewModel @Inject constructor(
     }
 
     fun onActivePlaylistFilterChanged(activePlaylistId: Long?) {
+        val currentState = _uiState.value
+        if (!currentState.isLoaded) return
+
+        val playlist = activePlaylistId?.let { id ->
+            currentState.playlistsCustomOrder.firstOrNull { it.id == id }
+        }
+
+        if (activePlaylistId != null && playlist == null) {
+            _uiState.update { it.copy(highlightedPlaylistId = null) }
+            return
+        }
+
+        if (playlist != null) {
+            savedStateHandle[KEY_SELECTED_PLAYLIST] = playlist.id
+        }
+
         _uiState.update { state ->
-            if (state.highlightedPlaylistId != activePlaylistId) {
-                state.copy(highlightedPlaylistId = null)
-            } else {
-                state
-            }
+            state.copy(
+                selected = playlist ?: state.selected,
+                highlightedPlaylistId = playlist?.id
+            )
         }
     }
 

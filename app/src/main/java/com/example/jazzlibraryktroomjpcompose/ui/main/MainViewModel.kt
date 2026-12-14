@@ -1117,15 +1117,33 @@ class MainViewModel @Inject constructor(
                 )
             )
 
-            // Check the candidate before changing the displayed filter path.
-            val candidateData = withTimeoutOrNull(5_000L) {
-                filterOrchestrator.getFilteredDataFlow(path).first()
-            } ?: continue
-
-            val containsPlayingVideo = candidateData.videos.any { video ->
-                extractYouTubeVideoId(video.path) == videoId
+            val playlistFilter = path.firstOrNull {
+                it.categoryId == FilterPath.CATEGORY_PLAYLIST
+            }
+            val cataloguePath = path.filterNot {
+                it.categoryId == FilterPath.CATEGORY_PLAYLIST
             }
 
+            // Check the candidate before changing the displayed filter path.
+            val candidateData = withTimeoutOrNull(5_000L) {
+                filterOrchestrator.getFilteredDataFlow(cataloguePath).first()
+            } ?: continue
+
+            val candidateVideos = if (playlistFilter == null) {
+                candidateData.videos
+            } else {
+                val playlistId = playlistFilter.playlistId ?: continue
+                val keys = withTimeoutOrNull(5_000L) {
+                    playlistRepository.observeVideoKeys(playlistId).first()
+                } ?: continue
+
+                val videosByKey = candidateData.videos.associateBy { it.locationId }
+                keys.mapNotNull { videosByKey[it] }
+            }
+
+            val containsPlayingVideo = candidateVideos.any { video ->
+                extractYouTubeVideoId(video.path) == videoId
+            }
             if (!containsPlayingVideo) continue
 
             // This is the first older path that contains the currently playing video.
@@ -1145,9 +1163,11 @@ class MainViewModel @Inject constructor(
             // Wait until the UI has applied this path and its list contains the video.
             val matchingIndex = withTimeoutOrNull(5_000L) {
                 combine(_filterState, _uiState) { filterState, uiState ->
-                    val expectedKey = path.map { it.categoryId to it.entityId }
+                    val expectedKey = path.map {
+                        Triple(it.categoryId, it.entityId, it.playlistId)
+                    }
                     val displayedKey = filterState.currentFilterPath.map {
-                        it.categoryId to it.entityId
+                        Triple(it.categoryId, it.entityId, it.playlistId)
                     }
 
                     val videos = if (path.isEmpty()) {
@@ -1184,6 +1204,25 @@ class MainViewModel @Inject constructor(
         val pattern =
             "(?:youtube\\.com/watch\\?v=|youtu\\.be/|youtube\\.com/embed/)([a-zA-Z0-9_-]{11})"
         return Regex(pattern).find(url)?.groupValues?.getOrNull(1)
+    }
+
+    fun updatePlaylistFilterName(playlistId: Long, name: String) {
+        val currentPath = _currentFilterPath.value
+        val updatedPath = currentPath.map { filter ->
+            if (
+                filter.categoryId == FilterPath.CATEGORY_PLAYLIST &&
+                filter.playlistId == playlistId
+            ) {
+                filter.copy(entityName = name)
+            } else {
+                filter
+            }
+        }
+
+        if (updatedPath == currentPath) return
+
+        _currentFilterPath.value = updatedPath
+        _filterState.update { it.copy(currentFilterPath = updatedPath) }
     }
 
 }
@@ -1249,4 +1288,4 @@ enum class TypeOfMedia {
 }
 
 
-enum class MainTab { VIDEOS, ALBUMS, ARTISTS, HISTORY }
+enum class MainTab { VIDEOS, ALBUMS, ARTISTS, HISTORY, PLAYLISTS }

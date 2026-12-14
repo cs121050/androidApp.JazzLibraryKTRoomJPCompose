@@ -53,7 +53,7 @@ import com.example.jazzlibraryktroomjpcompose.ui.main.MainViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
-
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
 
 @Composable
 fun TabText(
@@ -399,13 +399,23 @@ fun VideoStatsRow(
                         horizontalArrangement = Arrangement.End
                     ) {
                         IconToggleButton(
-                            checked = isPlayerVisible,
-                            onCheckedChange = { Toast.makeText(context, "TODO - to open a videoplayilist screen", Toast.LENGTH_SHORT).show() }
+                            checked = currentTab == MainTab.PLAYLISTS,
+                            onCheckedChange = { checked ->
+                                onTabSelected(if (checked) MainTab.PLAYLISTS else MainTab.VIDEOS)
+                            }
                         ) {
                             Icon(
-                                imageVector = if (isPlayerVisible) Icons.Default.ViewList else Icons.Default.ViewModule,
-                                contentDescription = if (isPlayerVisible) "Hide players" else "Show players",
-                                tint = if (isPlayerVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                imageVector = PlaylistIcon,
+                                contentDescription = if (currentTab == MainTab.PLAYLISTS) {
+                                    "Close playlists"
+                                } else {
+                                    "Open playlists"
+                                },
+                                tint = if (currentTab == MainTab.PLAYLISTS) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }

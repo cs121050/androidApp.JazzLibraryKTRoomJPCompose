@@ -117,7 +117,12 @@
     import androidx.compose.animation.core.tween
     import androidx.compose.animation.Crossfade
     import androidx.compose.runtime.saveable.rememberSaveable
-
+    import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistFilterAction
+    import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistTab
+    import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistVideoUi
+    import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistViewModel
+    import com.example.jazzlibraryktroomjpcompose.ui.playlist.rememberMenuAnchor
+    import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistMenuHost
 
 
     enum class AlbumGridTab { MAIN, FEATURED }
@@ -134,7 +139,8 @@
     @Composable
     fun MainScreen(
         viewModel: MainViewModel = hiltViewModel(),
-        playerViewModel: PlayerViewModel = hiltViewModel()
+        playerViewModel: PlayerViewModel = hiltViewModel(),
+        playlistViewModel: PlaylistViewModel = hiltViewModel()
     ) {
         // ... (all your existing state declarations remain unchanged)
         SetStatusBarColor(MaterialTheme.colorScheme.background)
@@ -237,6 +243,27 @@
 
         var isDropdownOpen by remember { mutableStateOf(false) }
 
+        val playlistUiState by playlistViewModel.uiState.collectAsState()
+        val playlistVideoKeys by playlistViewModel.selectedVideoKeys.collectAsState()
+        val menuAnchor = rememberMenuAnchor()
+
+        var pendingSuggestedPlaylistId by remember { mutableStateOf<Long?>(null) }
+
+        val playlistVideos = remember(uiState.videos, playlistVideoKeys) {
+            val videosByKey = uiState.videos.associateBy { it.locationId }
+
+            playlistVideoKeys.mapNotNull { key ->
+                videosByKey[key]?.let { video ->
+                    PlaylistVideoUi(
+                        key = video.locationId,
+                        title = video.name,
+                        artist = null,
+                        thumbnailUrl = video.getThumbnailUrl()
+                    )
+                }
+            }
+        }
+
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -259,6 +286,33 @@
         if (showAboutScreen) {
             AboutScreen(onNavigateBack = { showAboutScreen = false })
             return
+        }
+
+        val activePlaylistFilter = filterState.currentFilterPath.firstOrNull {
+            it.categoryId == FilterPath.CATEGORY_PLAYLIST
+        }
+
+        LaunchedEffect(
+            activePlaylistFilter?.playlistId,
+            playlistUiState.isLoaded,
+            playlistUiState.playlistsCustomOrder
+        ) {
+            if (!playlistUiState.isLoaded) return@LaunchedEffect
+
+            val activeId = activePlaylistFilter?.playlistId
+            val playlist = activeId?.let { id ->
+                playlistUiState.playlistsCustomOrder.firstOrNull { it.id == id }
+            }
+
+            if (activeId != null && playlist == null) {
+                viewModel.removePlaylistFilter()
+                playlistViewModel.onActivePlaylistFilterChanged(null)
+            } else {
+                playlistViewModel.onActivePlaylistFilterChanged(activeId)
+                if (playlist != null) {
+                    viewModel.updatePlaylistFilterName(playlist.id, playlist.name)
+                }
+            }
         }
 
         LaunchedEffect(Unit) {
@@ -362,19 +416,34 @@
                 /* v1.0.0: Albums hidden — albumsListState unused. Restore with AlbumsListContent. */
                 //val albumsListState = rememberLazyListState()
 
-                LaunchedEffect(pendingSuggestedVideoId, currentTab, videosToShow) {
-                    val targetId = pendingSuggestedVideoId ?: return@LaunchedEffect
-                    if (currentTab != MainTab.VIDEOS) return@LaunchedEffect
+                LaunchedEffect(
+                    pendingSuggestedVideoId,
+                    pendingSuggestedPlaylistId,
+                    currentTab,
+                    videosToShow,
+                    filterState.currentFilterPath,
+                    filterState.isFiltering
+                ) {
+                    val targetVideoId = pendingSuggestedVideoId ?: return@LaunchedEffect
+                    val targetPlaylistId = pendingSuggestedPlaylistId ?: return@LaunchedEffect
 
-                    val index = videosToShow.indexOfFirst { it.locationId == targetId }
-                    if (index == -1) {
-                        pendingSuggestedVideoId = null
-                        return@LaunchedEffect
+                    if (currentTab != MainTab.VIDEOS || filterState.isFiltering) return@LaunchedEffect
+
+                    val appliedPlaylistId = filterState.currentFilterPath
+                        .singleOrNull()
+                        ?.takeIf { it.categoryId == FilterPath.CATEGORY_PLAYLIST }
+                        ?.playlistId
+
+                    if (appliedPlaylistId != targetPlaylistId) return@LaunchedEffect
+
+                    val index = videosToShow.indexOfFirst { it.locationId == targetVideoId }
+                    if (index >= 0) {
+                        withFrameNanos { }
+                        listState.animateScrollToItem(index)
                     }
 
-                    withFrameNanos { }
-                    listState.animateScrollToItem(index)
                     pendingSuggestedVideoId = null
+                    pendingSuggestedPlaylistId = null
                 }
 
                 // Scroll to the currently playing video (if any)
@@ -452,6 +521,7 @@
                         onChipClick = { categoryId, entityId, entityName ->
                             viewModel.handleChipSelection(categoryId, entityId, entityName, false)
                         },
+                        onPlaylistChipClick = { viewModel.removePlaylistFilter() },
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
@@ -589,6 +659,10 @@
                                                                 activeCardSize = size
                                                             }
                                                         },
+                                                        onVideoLongPressAtRoot = { videoKey, rootOffset ->
+                                                            menuAnchor.offset = rootOffset
+                                                            playlistViewModel.openVideoMenu(videoKey)
+                                                        },
                                                         onCardTitleClick = { videoId ->
                                                             viewModel.onCardTitleClick(videoId)
                                                         }
@@ -660,6 +734,47 @@
                                             viewModel = viewModel,
                                             playerViewModel = playerViewModel,
                                             onRefresh = { viewModel.refreshHistory() }
+                                        )
+
+                                        MainTab.PLAYLISTS -> PlaylistTab(
+                                            state = playlistUiState,
+                                            videos = playlistVideos,
+                                            menuAnchor = menuAnchor,
+                                            onHeaderTap = {
+                                                when (val action = playlistViewModel.onHeaderTapped()) {
+                                                    is PlaylistFilterAction.ApplyFilter -> {
+                                                        val playlist = playlistUiState.playlistsCustomOrder
+                                                            .firstOrNull { it.id == action.playlistId }
+
+                                                        if (playlist != null) {
+                                                            viewModel.selectPlaylistFilter(playlist.id, playlist.name)
+                                                        }
+                                                    }
+
+                                                    PlaylistFilterAction.ClearFilter ->
+                                                        viewModel.removePlaylistFilter()
+
+                                                    PlaylistFilterAction.NoPlaylist -> Unit
+                                                }
+                                            },
+                                            onDropdownClick = playlistViewModel::openPlaylistDropdown,
+                                            onPlusClick = playlistViewModel::openNewPlaylist,
+                                            onVideoClick = { item ->
+                                                playlistUiState.selected?.let { playlist ->
+                                                    pendingSuggestedPlaylistId = playlist.id
+                                                    pendingSuggestedVideoId = item.key
+
+                                                    viewModel.selectPlaylistFilter(playlist.id, playlist.name)
+                                                    viewModel.setCurrentTab(MainTab.VIDEOS)
+                                                    playerViewModel.setCurrentTab(MainTab.VIDEOS)
+                                                }
+                                            },
+                                            onVideoLongPress = { item ->
+                                                playlistUiState.selected?.let { playlist ->
+                                                    playlistViewModel.openPlaylistVideoMenu(item.key, playlist.id)
+                                                }
+                                            },
+                                            onVideosReordered = playlistViewModel::onVideosReordered
                                         )
                                     }
                                 }
@@ -1059,6 +1174,32 @@
                         }
                     }
                 }
+
+
+
+
+                PlaylistMenuHost(
+                    viewModel = playlistViewModel,
+                    anchor = menuAnchor,
+                    onShareVideo = { videoKey ->
+                        val videoId = uiState.videos
+                            .firstOrNull { it.locationId == videoKey }
+                            ?.let { extractYouTubeVideoId(it.path) }
+
+                        shareYouTubeVideo(context, videoId)
+                    },
+                    onBrowseVideo = { videoKey ->
+                        val videoId = uiState.videos
+                            .firstOrNull { it.locationId == videoKey }
+                            ?.let { extractYouTubeVideoId(it.path) }
+
+                        openYoutubeInBrowser(context, videoId)
+                    },
+                    onMessage = { message ->
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.zIndex(20f)
+                )
             }
 
     }
