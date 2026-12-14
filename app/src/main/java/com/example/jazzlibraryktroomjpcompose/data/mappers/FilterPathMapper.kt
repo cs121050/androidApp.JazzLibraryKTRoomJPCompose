@@ -25,6 +25,8 @@ object FilterPathMapper {
                 else -> "Unknown"
             }
             "$category ($mode): ${filterPath.entityName}"
+        } else if (filterPath.categoryId == FilterPath.CATEGORY_PLAYLIST) {
+            "$category: ${filterPath.entityName} (ID: ${filterPath.playlistId})"
         } else {
             "$category: ${filterPath.entityName} (ID: ${filterPath.entityId})"
         }
@@ -50,6 +52,13 @@ object FilterPathMapper {
                 FilterPath.CATEGORY_ARTIST -> "A${filter.entityId}"
                 FilterPath.CATEGORY_DURATION -> "D${filter.entityId}"
                 FilterPath.CATEGORY_TYPE -> "T${filter.entityId}"
+                FilterPath.CATEGORY_PLAYLIST -> {
+                    val id = requireNotNull(filter.playlistId) {
+                        "Playlist filter is missing playlistId"
+                    }
+                    require(id > 0) { "Playlist ID must be positive" }
+                    "P$id"
+                }
                 FilterPath.CATEGORY_SEARCH -> {
                     val encodedQuery = URLEncoder.encode(filter.entityName, StandardCharsets.UTF_8.name())
                     "Q${filter.entityId}:$encodedQuery"
@@ -64,7 +73,7 @@ object FilterPathMapper {
         // Match patterns:
         // - Non-search: [IADT]?(\d+)
         // - Search: Q(\d):([^:]*)  (the query may contain any chars, but we use URL encoding)
-        val regex = Regex("([IADT]|Q\\d:)(\\d+|[^:]*)")
+        val regex = Regex("([IADTP]|Q\\d:)(\\d+|[^:]*)")
         return regex.findAll(serialNumber).mapNotNull { match ->
             val fullMatch = match.value
             when {
@@ -88,23 +97,38 @@ object FilterPathMapper {
                     )
                 }
                 else -> {
-                    // Non-search: single letter + digits
                     val categoryChar = fullMatch.take(1)
                     val idStr = fullMatch.drop(1)
-                    val entityId = idStr.toIntOrNull() ?: return@mapNotNull null
-                    val categoryId = when (categoryChar) {
-                        "I" -> FilterPath.CATEGORY_INSTRUMENT
-                        "A" -> FilterPath.CATEGORY_ARTIST
-                        "D" -> FilterPath.CATEGORY_DURATION
-                        "T" -> FilterPath.CATEGORY_TYPE
-                        else -> return@mapNotNull null
+
+                    if (categoryChar == "P") {
+                        val playlistId = idStr.toLongOrNull()
+                            ?.takeIf { it > 0 }
+                            ?: return@mapNotNull null
+
+                        FilterPath(
+                            autoIncrementId = 0,
+                            categoryId = FilterPath.CATEGORY_PLAYLIST,
+                            entityId = 0,
+                            entityName = "",
+                            playlistId = playlistId
+                        )
+                    } else {
+                        val entityId = idStr.toIntOrNull() ?: return@mapNotNull null
+                        val categoryId = when (categoryChar) {
+                            "I" -> FilterPath.CATEGORY_INSTRUMENT
+                            "A" -> FilterPath.CATEGORY_ARTIST
+                            "D" -> FilterPath.CATEGORY_DURATION
+                            "T" -> FilterPath.CATEGORY_TYPE
+                            else -> return@mapNotNull null
+                        }
+
+                        FilterPath(
+                            autoIncrementId = 0,
+                            categoryId = categoryId,
+                            entityId = entityId,
+                            entityName = ""
+                        )
                     }
-                    FilterPath(
-                        autoIncrementId = 0,
-                        categoryId = categoryId,
-                        entityId = entityId,
-                        entityName = "" // Will be resolved later
-                    )
                 }
             }
         }.toList()

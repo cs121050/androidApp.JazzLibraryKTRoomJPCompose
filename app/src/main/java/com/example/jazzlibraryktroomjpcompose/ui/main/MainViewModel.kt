@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistRepository
+
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -52,7 +54,8 @@ class MainViewModel @Inject constructor(
     private val filterOrchestrator: FilterOrchestrator,
     private val settingsRepository: SettingsRepository,
     private val searchHistoryRepository: SearchHistoryRepository,
-    private val remoteConfigUseCase: RemoteConfigUseCase
+    private val remoteConfigUseCase: RemoteConfigUseCase,
+    private val playlistRepository: PlaylistRepository
 ) : ViewModel() {
 
 
@@ -358,6 +361,17 @@ class MainViewModel @Inject constructor(
                 FilterPath.CATEGORY_TYPE -> {
                     typeRepository.getTypeById(filter.entityId).firstOrNull()?.name ?: ""
                 }
+                FilterPath.CATEGORY_PLAYLIST -> {
+                    val playlistId = filter.playlistId
+                    if (playlistId == null) {
+                        ""
+                    } else {
+                        playlistRepository.playlists.first()
+                            .firstOrNull { it.id == playlistId }
+                            ?.name
+                            .orEmpty()
+                    }
+                }
                 else -> ""
             }
             filter.copy(entityName = name)
@@ -631,6 +645,16 @@ class MainViewModel @Inject constructor(
 
         val normalizedPath = FilterPath.normalizeFilterPath(filterPaths)
 
+        val playlistFilter = normalizedPath.firstOrNull {
+            it.categoryId == FilterPath.CATEGORY_PLAYLIST
+        }
+        val cataloguePath = normalizedPath.filterNot {
+            it.categoryId == FilterPath.CATEGORY_PLAYLIST
+        }
+        val playlistKeysFlow = playlistFilter?.playlistId?.let { id ->
+            playlistRepository.observeVideoKeys(id)
+        } ?: flowOf(emptyList<String>())
+
         _currentFilterPath.value = normalizedPath
         _filterState.update {
             it.copy(
@@ -646,14 +670,22 @@ class MainViewModel @Inject constructor(
             _filterState.update { it.copy(isFiltering = true) }
             Log.d("FilterDebug", "Starting filterJob, collecting filtered data flow")
             combine(
-                filterOrchestrator.getFilteredDataFlow(normalizedPath),  // was filterManager
+                filterOrchestrator.getFilteredDataFlow(cataloguePath),
+                playlistKeysFlow,
                 settingsRepository.randomiseVideoList,
                 refreshTrigger
-            ) { filteredData, shouldRandomise, _ ->
-                filteredData to shouldRandomise
-            }.collect { (filteredData, shouldRandomise) ->
+            ) { filteredData, playlistKeys, shouldRandomise, _ ->
+                Triple(filteredData, playlistKeys, shouldRandomise)
+            }.collect { (filteredData, playlistKeys, shouldRandomise) ->
                 Log.d("FilterDebug", "Filtered data emitted: albums=${filteredData.albums.size}, videos=${filteredData.videos.size}")
-                val finalVideos = if (shouldRandomise) filteredData.videos.shuffled() else filteredData.videos
+                val finalVideos = if (playlistFilter != null) {
+                    val videosByKey = filteredData.videos.associateBy { it.locationId }
+                    playlistKeys.mapNotNull { videosByKey[it] }
+                } else if (shouldRandomise) {
+                    filteredData.videos.shuffled()
+                } else {
+                    filteredData.videos
+                }
                 val finalAlbums = if (shouldRandomise) {
                     filteredData.albums.shuffleWithNullThumbnailsAtEnd()
                 } else {
@@ -689,6 +721,49 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun selectPlaylistFilter(playlistId: Long, playlistName: String) {
+        require(playlistId > 0L) { "Playlist ID must be positive" }
+
+        viewModelScope.launch {
+            val playlistPath = listOf(
+                FilterPath(
+                    categoryId = FilterPath.CATEGORY_PLAYLIST,
+                    entityId = 0,
+                    entityName = playlistName,
+                    playlistId = playlistId
+                )
+            )
+            saveAndApplyFilterPath(playlistPath)
+        }
+    }
+
+    fun removePlaylistFilter() {
+        viewModelScope.launch {
+            val updatedPath = _currentFilterPath.value.filterNot {
+                it.categoryId == FilterPath.CATEGORY_PLAYLIST
+            }
+            saveAndApplyFilterPath(updatedPath)
+        }
+    }
+
+    private suspend fun saveAndApplyFilterPath(path: List<FilterPath>) {
+        val newPath = FilterPath.normalizeFilterPath(path)
+        if (newPath == _currentFilterPath.value) return
+
+        if (currentStateTimestamp > 0L) {
+            filterPathRepository.deleteAllNewerThan(currentStateTimestamp)
+        }
+
+        val insertedId = filterPathRepository.insertFilterPathAndGetId(newPath)
+        val latestMeta = filterPathRepository.getLatestFilterPathWithMeta()
+
+        _currentFilterPathId.value = latestMeta?.id ?: insertedId.toInt()
+        currentStateTimestamp = latestMeta?.timestamp ?: System.currentTimeMillis()
+
+        applyFiltersFromPath(newPath)
+        loadEnrichedHistory()
     }
 
     fun handleChipSelection(categoryId: Int, entityId: Int, entityName: String, isSelected: Boolean, isMedia: Int = 0) {
