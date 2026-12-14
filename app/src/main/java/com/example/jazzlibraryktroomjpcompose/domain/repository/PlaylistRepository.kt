@@ -1,0 +1,25 @@
+package com.example.jazzlibraryktroomjpcompose.domain.repository
+
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistNameResult
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSummary
+import kotlinx.coroutines.flow.Flow
+
+interface PlaylistRepository {
+    companion object {
+        const val MAX_NAME_LENGTH = 40
+    }
+    val playlists: Flow<List<PlaylistSummary>>
+
+    fun observeVideoKeys(playlistId: Long): Flow<List<String>>
+
+    suspend fun createPlaylist(name: String): PlaylistNameResult
+    suspend fun renamePlaylist(id: Long, name: String): PlaylistNameResult
+    suspend fun deletePlaylist(id: Long)
+
+    /** Returns false if the video is already in this playlist. */
+    suspend fun addVideo(playlistId: Long, videoKey: String): Boolean
+
+    suspend fun removeVideo(playlistId: Long, videoKey: String)
+    suspend fun reorderPlaylists(orderedIds: List<Long>)
+    suspend fun reorderVideos(playlistId: Long, orderedKeys: List<String>)
+}

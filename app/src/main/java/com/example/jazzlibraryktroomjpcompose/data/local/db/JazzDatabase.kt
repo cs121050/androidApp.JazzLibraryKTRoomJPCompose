@@ -7,6 +7,8 @@ import androidx.room.TypeConverters
 import android.content.Context
 import com.example.jazzlibraryktroomjpcompose.data.local.db.daos.*
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.*
+import com.example.jazzlibraryktroomjpcompose.data.local.db.migrations.PlaylistMigration
+
 
 @Database(
     entities = [
@@ -22,9 +24,11 @@ import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.*
         SongRoomEntity::class,
         AlbumRoomEntity::class,
         AlbumContainsArtistRoomEntity::class,
-        SearchHistoryRoomEntity::class
+        SearchHistoryRoomEntity::class,
+        PlaylistRoomEntity::class,
+        PlaylistVideoRoomEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true //gives json for fun
 )
 abstract class JazzDatabase : RoomDatabase() {
@@ -42,6 +46,7 @@ abstract class JazzDatabase : RoomDatabase() {
     abstract fun albumDao(): AlbumDao
     abstract fun albumContainsArtistDao(): AlbumContainsArtistDao
     abstract fun searchHistoryDao(): SearchHistoryDao
+    abstract fun playlistDao(): PlaylistDao
 
 
 
@@ -57,6 +62,7 @@ abstract class JazzDatabase : RoomDatabase() {
                     "jazz_library.db"
                 )
                     // For simplicity during development, it will clean all the db, instead do -> addMigrations(
+                    .addMigrations(PlaylistMigration.MIGRATION_17_18)
                     .fallbackToDestructiveMigration()
                     .build()
 
