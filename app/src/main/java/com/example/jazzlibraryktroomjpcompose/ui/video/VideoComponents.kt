@@ -72,6 +72,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.example.jazzlibraryktroomjpcompose.ui.common.components.SkeletonBlock
 import androidx.compose.foundation.shape.CircleShape   // add near the other shape imports
+import androidx.compose.ui.geometry.Offset
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.onLongPressAtRoot
 
 @Composable
 fun VideoListContent(
@@ -82,6 +84,7 @@ fun VideoListContent(
 
     onActiveCardBoundsChanged: (String, IntOffset, IntSize) -> Unit,
     onCardTitleClick: (String) -> Unit,
+    onVideoLongPressAtRoot: ((videoKey: String, rootOffset: Offset) -> Unit)? = null,
     onRefresh: () -> Unit
     ) {
 
@@ -252,7 +255,12 @@ fun VideoListContent(
                         },
                         onActiveCardBoundsChanged = { cardId, position, size ->
                             onActiveCardBoundsChanged(cardId, position, size)
-                        }
+                        },
+                        modifier = onVideoLongPressAtRoot?.let { callback ->
+                            Modifier.onLongPressAtRoot { rootOffset ->
+                                callback(video.locationId, rootOffset)
+                            }
+                        } ?: Modifier
                     )
                 }
 

@@ -62,7 +62,7 @@ import com.example.jazzlibraryktroomjpcompose.ui.common.util.formatDate
 import com.example.jazzlibraryktroomjpcompose.ui.common.util.getStartOfDay
 import com.example.jazzlibraryktroomjpcompose.ui.main.MainViewModel
 import com.example.jazzlibraryktroomjpcompose.ui.theme.Dimens
-
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
 
 @Composable
 fun HistoryContent(
@@ -257,6 +257,17 @@ fun HistoryCard(
                                     elevation = 0.dp,
                                     shape = RoundedCornerShape(Dimens.chipRoundedCorner)
                                 )
+                            )
+
+                        } else if (filter.categoryId == FilterPath.CATEGORY_PLAYLIST) {
+                            SearchChip(
+                                text = filter.entityName,
+                                onClick = onFilterPathClick,
+                                modifier = Modifier.shadow(
+                                    elevation = 0.dp,
+                                    shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                ),
+                                icon = PlaylistIcon
                             )
                         } else {
                             FilterPathChip(

@@ -39,13 +39,20 @@ object FilterPathMapper {
             FilterPath.CATEGORY_DURATION -> "Duration"
             FilterPath.CATEGORY_TYPE -> "Type"
             FilterPath.CATEGORY_SEARCH -> "Search"
+            FilterPath.CATEGORY_PLAYLIST -> "Playlist"
             else -> "Unknown"
         }
     }
 
     // Serialize filter list to a string
     fun serialize(filterPath: List<FilterPath>): String {
-        val sorted = filterPath.sortedBy { it.categoryId }
+        val sorted = filterPath.sortedBy { filter ->
+            when (filter.categoryId) {
+                FilterPath.CATEGORY_SEARCH -> 0
+                FilterPath.CATEGORY_PLAYLIST -> 1
+                else -> filter.categoryId + 2
+            }
+        }
         return sorted.joinToString("") { filter ->
             when (filter.categoryId) {
                 FilterPath.CATEGORY_INSTRUMENT -> "I${filter.entityId}"
