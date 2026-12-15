@@ -133,7 +133,7 @@ fun PlaylistTab(
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+        //contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
         modifier = modifier.fillMaxSize()
     ) {
         item(key = "header") {
