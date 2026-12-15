@@ -80,7 +80,7 @@ object FilterPathMapper {
         // Match patterns:
         // - Non-search: [IADT]?(\d+)
         // - Search: Q(\d):([^:]*)  (the query may contain any chars, but we use URL encoding)
-        val regex = Regex("([IADTP]|Q\\d:)(\\d+|[^:]*)")
+        val regex = Regex("([IADTP]\\d+|Q\\d:.*?(?=[IADTP]\\d|$))")
         return regex.findAll(serialNumber).mapNotNull { match ->
             val fullMatch = match.value
             when {

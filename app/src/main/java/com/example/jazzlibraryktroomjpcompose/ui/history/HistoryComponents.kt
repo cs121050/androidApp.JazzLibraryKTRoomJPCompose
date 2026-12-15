@@ -63,6 +63,8 @@ import com.example.jazzlibraryktroomjpcompose.ui.common.util.getStartOfDay
 import com.example.jazzlibraryktroomjpcompose.ui.main.MainViewModel
 import com.example.jazzlibraryktroomjpcompose.ui.theme.Dimens
 import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
+import android.widget.Toast
+import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
 fun HistoryContent(
@@ -202,6 +204,7 @@ fun HistoryCard(
     currentFilterPathId: Int?,
     onVideoClick: (Video) -> Unit
 ) {
+    val context = LocalContext.current
     val isCurrentFilterPath = item.filterPathId == currentFilterPathId
 
     Card(
@@ -260,15 +263,38 @@ fun HistoryCard(
                             )
 
                         } else if (filter.categoryId == FilterPath.CATEGORY_PLAYLIST) {
-                            SearchChip(
-                                text = filter.entityName,
-                                onClick = onFilterPathClick,
-                                modifier = Modifier.shadow(
-                                    elevation = 0.dp,
-                                    shape = RoundedCornerShape(Dimens.chipRoundedCorner)
-                                ),
-                                icon = PlaylistIcon
-                            )
+                            if (filter.isDeletedPlaylist) {
+                                // Chip is dimmed and non-restoring: tapping only tells the user the playlist is gone.
+                                // It intentionally does NOT call onFilterPathClick — restoring a path that references
+                                // a deleted playlist would just leave an orphan filter in the active path.
+                                SearchChip(
+                                    text = "Deleted playlist",
+                                    onClick = {
+                                        Toast.makeText(
+                                            context,
+                                            "This playlist has been deleted",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    modifier = Modifier
+                                        .shadow(
+                                            elevation = 0.dp,
+                                            shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                        )
+                                        .graphicsLayer { alpha = 0.5f },
+                                    icon = PlaylistIcon
+                                )
+                            } else {
+                                SearchChip(
+                                    text = filter.entityName,
+                                    onClick = onFilterPathClick,
+                                    modifier = Modifier.shadow(
+                                        elevation = 0.dp,
+                                        shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                    ),
+                                    icon = PlaylistIcon
+                                )
+                            }
                         } else {
                             FilterPathChip(
                                 text = filter.entityName,

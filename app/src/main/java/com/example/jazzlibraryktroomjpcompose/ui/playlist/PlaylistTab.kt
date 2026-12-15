@@ -141,10 +141,14 @@ fun PlaylistTab(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = selected != null, onClick = onHeaderTap)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = selected != null, onClick = onHeaderTap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (selected != null) {
                             PlaylistChip(
                                 name = selected.name,

@@ -123,6 +123,7 @@
     import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistViewModel
     import com.example.jazzlibraryktroomjpcompose.ui.playlist.rememberMenuAnchor
     import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistMenuHost
+    import com.example.jazzlibraryktroomjpcompose.presentation.player.PlaylistItem
 
 
     enum class AlbumGridTab { MAIN, FEATURED }
@@ -247,7 +248,6 @@
         val playlistVideoKeys by playlistViewModel.selectedVideoKeys.collectAsState()
         val menuAnchor = rememberMenuAnchor()
 
-        var pendingSuggestedPlaylistId by remember { mutableStateOf<Long?>(null) }
 
         val playlistVideos = remember(uiState.videos, playlistVideoKeys) {
             val videosByKey = uiState.videos.associateBy { it.locationId }
@@ -416,34 +416,19 @@
                 /* v1.0.0: Albums hidden — albumsListState unused. Restore with AlbumsListContent. */
                 //val albumsListState = rememberLazyListState()
 
-                LaunchedEffect(
-                    pendingSuggestedVideoId,
-                    pendingSuggestedPlaylistId,
-                    currentTab,
-                    videosToShow,
-                    filterState.currentFilterPath,
-                    filterState.isFiltering
-                ) {
-                    val targetVideoId = pendingSuggestedVideoId ?: return@LaunchedEffect
-                    val targetPlaylistId = pendingSuggestedPlaylistId ?: return@LaunchedEffect
+                LaunchedEffect(pendingSuggestedVideoId, currentTab, videosToShow) {
+                    val targetId = pendingSuggestedVideoId ?: return@LaunchedEffect
+                    if (currentTab != MainTab.VIDEOS) return@LaunchedEffect
 
-                    if (currentTab != MainTab.VIDEOS || filterState.isFiltering) return@LaunchedEffect
-
-                    val appliedPlaylistId = filterState.currentFilterPath
-                        .singleOrNull()
-                        ?.takeIf { it.categoryId == FilterPath.CATEGORY_PLAYLIST }
-                        ?.playlistId
-
-                    if (appliedPlaylistId != targetPlaylistId) return@LaunchedEffect
-
-                    val index = videosToShow.indexOfFirst { it.locationId == targetVideoId }
-                    if (index >= 0) {
-                        withFrameNanos { }
-                        listState.animateScrollToItem(index)
+                    val index = videosToShow.indexOfFirst { it.locationId == targetId }
+                    if (index == -1) {
+                        pendingSuggestedVideoId = null
+                        return@LaunchedEffect
                     }
 
+                    withFrameNanos { }
+                    listState.animateScrollToItem(index)
                     pendingSuggestedVideoId = null
-                    pendingSuggestedPlaylistId = null
                 }
 
                 // Scroll to the currently playing video (if any)
@@ -760,13 +745,25 @@
                                             onDropdownClick = playlistViewModel::openPlaylistDropdown,
                                             onPlusClick = playlistViewModel::openNewPlaylist,
                                             onVideoClick = { item ->
-                                                playlistUiState.selected?.let { playlist ->
-                                                    pendingSuggestedPlaylistId = playlist.id
-                                                    pendingSuggestedVideoId = item.key
+                                                val orderedVideos = playlistVideoKeys.mapNotNull { key ->
+                                                    uiState.videos.firstOrNull { it.locationId == key }
+                                                }
+                                                val startIndex = orderedVideos.indexOfFirst { it.locationId == item.key }
+                                                val video = orderedVideos.getOrNull(startIndex)
+                                                val youtubeId = video?.let { extractYouTubeVideoId(it.path) }
 
-                                                    viewModel.selectPlaylistFilter(playlist.id, playlist.name)
-                                                    viewModel.setCurrentTab(MainTab.VIDEOS)
-                                                    playerViewModel.setCurrentTab(MainTab.VIDEOS)
+                                                if (video != null && youtubeId != null) {
+                                                    playerViewModel.loadVideo(
+                                                        videoId = youtubeId,
+                                                        cardId = video.locationId,
+                                                        currentFilterPath = filterState.currentFilterPath,
+                                                        startInMiniMode = true,
+                                                        mediaDbId = video.id,
+                                                        filterPathId = currentFilterPathId,
+                                                        typeOfMedia = 0,
+                                                        playlist = orderedVideos.map { PlaylistItem.VideoItem(it) },
+                                                        startIndex = startIndex
+                                                    )
                                                 }
                                             },
                                             onVideoLongPress = { item ->
