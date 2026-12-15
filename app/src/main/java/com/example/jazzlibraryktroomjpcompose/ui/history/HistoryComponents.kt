@@ -65,6 +65,11 @@ import com.example.jazzlibraryktroomjpcompose.ui.theme.Dimens
 import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
 import android.widget.Toast
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 
 @Composable
 fun HistoryContent(
@@ -72,10 +77,13 @@ fun HistoryContent(
     listState: LazyListState = rememberLazyListState(),
     viewModel: MainViewModel = hiltViewModel(),
     playerViewModel: PlayerViewModel = hiltViewModel(),
-
+    onHeaderLongPress: (MainViewModel.HistoryGroupItem, Offset) -> Unit = { _, _ -> },
+    onVideoLongPress: (Video, Offset) -> Unit = { _, _ -> },
     onRefresh: () -> Unit
 ) {
     val enrichedHistory by viewModel.enrichedHistory.collectAsState()
+    val context = LocalContext.current
+
     val playerUiState by playerViewModel.stableState.collectAsState()
     val currentPlayingDbId by playerViewModel.currentVideoDbIdState.collectAsState()
     val isPlayerVisible by viewModel.isPlayerVisible.collectAsState()
@@ -157,9 +165,18 @@ fun HistoryContent(
                         currentFilterPathId = currentFilterPathId,
                         isPlayerVisible = isPlayerVisible,
                         onFilterPathClick = {
-                            // Restore this filter path
-                            viewModel.restoreFilterPathFromGroupItem(historyItem)
+                            if (historyItem.filterPaths.any { it.isDeletedPlaylist }) {
+                                Toast.makeText(
+                                    context,
+                                    "This playlist has been deleted",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                viewModel.restoreFilterPathFromGroupItem(historyItem)
+                            }
                         },
+                        onHeaderLongPress = { offset -> onHeaderLongPress(historyItem, offset) },
+                        onVideoLongPress = onVideoLongPress,
                         onVideoClick = { video ->
                             // Play video in mini mode without changing filter path
                             val youtubeId = extractYouTubeVideoId(video.path)
@@ -202,10 +219,14 @@ fun HistoryCard(
     currentPlayingDbId: Int?,
     onFilterPathClick: () -> Unit,
     currentFilterPathId: Int?,
-    onVideoClick: (Video) -> Unit
+    onVideoClick: (Video) -> Unit,
+    onVideoLongPress: (Video, Offset) -> Unit,
+    onHeaderLongPress: (Offset) -> Unit
 ) {
     val context = LocalContext.current
     val isCurrentFilterPath = item.filterPathId == currentFilterPathId
+    var headerRootPosition by remember { mutableStateOf(Offset.Zero) }
+
 
     Card(
         modifier = Modifier
@@ -218,6 +239,7 @@ fun HistoryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onGloballyPositioned { headerRootPosition = it.positionInRoot() }
                     .background(
                         color = if (isCurrentFilterPath) {
                             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
@@ -225,7 +247,12 @@ fun HistoryCard(
                             Color.Transparent
                         }
                     )
-                    .clickable { onFilterPathClick() }
+                    .pointerInput(item.filterPathId) {
+                        detectTapGestures(
+                            onTap = { onFilterPathClick() },
+                            onLongPress = { local -> onHeaderLongPress(headerRootPosition + local) }
+                        )
+                    }
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -256,6 +283,7 @@ fun HistoryCard(
                             SearchChip(
                                 text = filter.entityName,
                                 onClick = onFilterPathClick,
+                                interactive = false,
                                 modifier = Modifier.shadow(
                                     elevation = 0.dp,
                                     shape = RoundedCornerShape(Dimens.chipRoundedCorner)
@@ -276,6 +304,7 @@ fun HistoryCard(
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     },
+                                    interactive = false,
                                     modifier = Modifier
                                         .shadow(
                                             elevation = 0.dp,
@@ -292,6 +321,7 @@ fun HistoryCard(
                                         elevation = 0.dp,
                                         shape = RoundedCornerShape(Dimens.chipRoundedCorner)
                                     ),
+                                    interactive = false,            // header Row owns gesture; toast handled by Row logic below
                                     icon = PlaylistIcon
                                 )
                             }
@@ -300,6 +330,7 @@ fun HistoryCard(
                                 text = filter.entityName,
                                 isSelected = false,
                                 onClick = onFilterPathClick,
+                                interactive = false,
                                 modifier = Modifier.shadow(
                                     elevation = 0.dp,
                                     shape = RoundedCornerShape(Dimens.chipRoundedCorner)
@@ -318,7 +349,8 @@ fun HistoryCard(
                         HistoryVideoRow(
                             video = video,
                             currentPlayingDbId = currentPlayingDbId,
-                            onClick = { onVideoClick(video) }
+                            onClick = { onVideoClick(video) },
+                            onLongClick = { offset -> onVideoLongPress(video, offset) }
                         )
                     }
                 }
@@ -331,14 +363,22 @@ fun HistoryCard(
 fun HistoryVideoRow(
     video: Video,
     currentPlayingDbId: Int?,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (Offset) -> Unit = {}
 ) {
     val isCurrentlyPlaying = video.id == currentPlayingDbId   // direct Int comparison
+    var rowRootPosition by remember { mutableStateOf(Offset.Zero) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .onGloballyPositioned { rowRootPosition = it.positionInRoot() }
+            .pointerInput(video.id) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onLongPress = { local -> onLongClick(rowRootPosition + local) }
+                )
+            }
             .padding(4.dp)
             .background(
                 color = if (isCurrentlyPlaying) MaterialTheme.colorScheme.surfaceVariant.copy(
@@ -347,7 +387,6 @@ fun HistoryVideoRow(
                 else Color.Transparent // or any default color
             ),
         verticalAlignment = Alignment.CenterVertically,
-
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Thumbnail

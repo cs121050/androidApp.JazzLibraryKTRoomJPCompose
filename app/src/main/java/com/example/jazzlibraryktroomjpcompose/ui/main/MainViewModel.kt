@@ -310,6 +310,35 @@ class MainViewModel @Inject constructor(
         }
     }
 
+
+    fun deleteHistoryCard(filterPathId: Int) {
+        viewModelScope.launch {
+            if (filterPathId == _currentFilterPathId.value) {
+                showSnackbar("Cannot delete the history card of the current filter path")
+                return@launch
+            }
+            filterPathRepository.deleteFilterPathById(filterPathId)
+            loadEnrichedHistory()
+        }
+    }
+
+    fun deleteSpecificHistoryCard(item: HistoryGroupItem) {
+        viewModelScope.launch {
+            // Defense-in-depth: block deleting the currently active card.
+            // Same guard as deleteHistoryCard, but uses (filterPathId, timestamp)
+            // to identify the exact card rather than just its ID.
+            val isCurrentCard =
+                item.filterPathId == _currentFilterPathId.value &&
+                        item.timestamp == currentStateTimestamp
+            if (isCurrentCard) {
+                showSnackbar("Cannot delete the history card of the current filter path")
+                return@launch
+            }
+            filterPathRepository.deleteFilterPathById(item.filterPathId)
+            loadEnrichedHistory()
+        }
+    }
+
     // NEW: Clear all search history (optional, could be used in Settings)
     fun clearAllSearchHistory() {
         viewModelScope.launch {

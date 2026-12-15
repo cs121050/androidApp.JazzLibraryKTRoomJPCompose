@@ -111,4 +111,8 @@ class FilterPathRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun deleteFilterPathById(id: Int) {
+        database.filterPathDao().deleteFilterPathById(id)
+    }
+
 }

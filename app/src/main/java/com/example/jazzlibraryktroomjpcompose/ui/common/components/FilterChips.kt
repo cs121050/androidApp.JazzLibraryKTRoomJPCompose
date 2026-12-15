@@ -50,6 +50,7 @@ fun FilterPathChip(
     text: String,
     isSelected: Boolean,
     onClick: () -> Unit,
+    interactive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val backgroundColor = if (isSelected) {
@@ -77,6 +78,7 @@ fun FilterPathChip(
 
     Box(
         modifier = modifier
+            .then(if (interactive) Modifier.clickable(onClick = onClick) else Modifier)
             .wrapContentWidth()
             .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
             .background(backgroundColor)
@@ -112,8 +114,12 @@ fun SearchChip(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Default.Search
+    icon: ImageVector = Icons.Default.Search,
+    interactive: Boolean = true
 ) {
+
+
+
     val scrollState = rememberScrollState()
     val density = LocalDensity.current.density
 
@@ -148,11 +154,11 @@ fun SearchChip(
 
     Box(
         modifier = modifier
+            .then(if (interactive) Modifier.clickable(onClick = onClick) else Modifier)
             .widthIn(max = 190.dp)
             .height(Dimens.pathChipHeight)
             .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
             .background(backgroundColor)
-            .clickable { onClick() }
             .border(
                 BorderStroke(1.dp, borderColor),
                 RoundedCornerShape(Dimens.chipRoundedCorner)

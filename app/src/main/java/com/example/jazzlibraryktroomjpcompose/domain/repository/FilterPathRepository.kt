@@ -46,4 +46,6 @@ interface FilterPathRepository {
 
     suspend fun getFilterPathWithMeta(id: Int): FilterPathWithMeta?
 
+    suspend fun deleteFilterPathById(id: Int)
+
 }
