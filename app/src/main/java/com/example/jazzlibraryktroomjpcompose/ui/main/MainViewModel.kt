@@ -347,6 +347,20 @@ class MainViewModel @Inject constructor(
     private suspend fun enrichFilterPathNames(filters: List<FilterPath>): List<FilterPath> {
         return filters.map { filter ->
             if (filter.entityName.isNotEmpty()) return@map filter
+
+            // Playlist gets its own branch so we can flag "missing" as a first-class state
+            // instead of collapsing it into an empty name.
+            if (filter.categoryId == FilterPath.CATEGORY_PLAYLIST) {
+                val playlistId = filter.playlistId
+                val resolvedName = playlistId?.let { id ->
+                    playlistRepository.playlists.first().firstOrNull { it.id == id }?.name
+                }
+                return@map if (resolvedName != null) {
+                    filter.copy(entityName = resolvedName, isDeletedPlaylist = false)
+                } else {
+                    filter.copy(entityName = "Deleted playlist", isDeletedPlaylist = true)
+                }
+            }
             val name = when (filter.categoryId) {
                 FilterPath.CATEGORY_INSTRUMENT -> {
                     instrumentRepository.getInstrumentById(filter.entityId).firstOrNull()?.name ?: ""
@@ -360,17 +374,6 @@ class MainViewModel @Inject constructor(
                 }
                 FilterPath.CATEGORY_TYPE -> {
                     typeRepository.getTypeById(filter.entityId).firstOrNull()?.name ?: ""
-                }
-                FilterPath.CATEGORY_PLAYLIST -> {
-                    val playlistId = filter.playlistId
-                    if (playlistId == null) {
-                        ""
-                    } else {
-                        playlistRepository.playlists.first()
-                            .firstOrNull { it.id == playlistId }
-                            ?.name
-                            .orEmpty()
-                    }
                 }
                 else -> ""
             }

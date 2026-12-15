@@ -5,7 +5,8 @@ data class FilterPath(
     val categoryId: Int,
     val entityId: Int,
     val entityName: String,
-    val playlistId: Long? = null
+    val playlistId: Long? = null,
+    val isDeletedPlaylist: Boolean = false
 ) {
     val categoryName: String
         get() = CATEGORIES.find { it.first == categoryId }?.second ?: "Unknown"
