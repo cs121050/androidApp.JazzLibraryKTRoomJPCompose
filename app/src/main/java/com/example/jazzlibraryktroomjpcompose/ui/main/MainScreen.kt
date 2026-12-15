@@ -124,6 +124,7 @@
     import com.example.jazzlibraryktroomjpcompose.ui.playlist.rememberMenuAnchor
     import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistMenuHost
     import com.example.jazzlibraryktroomjpcompose.presentation.player.PlaylistItem
+    import androidx.compose.material3.AlertDialog
 
 
     enum class AlbumGridTab { MAIN, FEATURED }
@@ -153,6 +154,9 @@
         val loadingState by viewModel.loadingState.collectAsState()
 
         var pendingSuggestedVideoId by remember { mutableStateOf<String?>(null) }
+        var pendingDeleteHistoryItem by remember {
+            mutableStateOf<MainViewModel.HistoryGroupItem?>(null)
+        }
 
         val countLoading =
             loadingState == LoadingState.IDLE ||
@@ -449,6 +453,7 @@
                 }
 
 
+
                 fun returnToPlayingCard() {
                     val playingVideoId = playerStableState.currentVideoId
 
@@ -718,6 +723,21 @@
                                             modifier = Modifier.fillMaxSize(),
                                             viewModel = viewModel,
                                             playerViewModel = playerViewModel,
+                                            onHeaderLongPress = { item, _ ->
+                                                if (item.filterPathId == currentFilterPathId) {
+                                                    Toast.makeText(
+                                                        context,
+                                                        "Cannot delete the history card of the current filter path",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    pendingDeleteHistoryItem = item
+                                                }
+                                            },
+                                            onVideoLongPress = { video, offset ->
+                                                menuAnchor.offset = offset
+                                                playlistViewModel.openVideoMenu(video.locationId)
+                                            },
                                             onRefresh = { viewModel.refreshHistory() }
                                         )
 
@@ -1173,6 +1193,23 @@
                 }
 
 
+
+                pendingDeleteHistoryItem?.let { item ->
+                    AlertDialog(
+                        onDismissRequest = { pendingDeleteHistoryItem = null },
+                        title = { Text("Delete history card") },
+                        text = { Text("Remove this filter path and its media from history?") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                viewModel.deleteSpecificHistoryCard(item)
+                                pendingDeleteHistoryItem = null
+                            }) { Text("Delete") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { pendingDeleteHistoryItem = null }) { Text("Cancel") }
+                        }
+                    )
+                }
 
 
                 PlaylistMenuHost(

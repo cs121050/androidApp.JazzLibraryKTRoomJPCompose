@@ -75,4 +75,7 @@ interface FilterPathDao {
     @Query("DELETE FROM filter_path WHERE timestamp > :timestamp")
     suspend fun deleteAllNewerThan(timestamp: Long)
 
+    @Query("DELETE FROM filter_path WHERE id = :id")
+    suspend fun deleteFilterPathById(id: Int)
+
 }
