@@ -37,7 +37,12 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlinx.coroutines.withTimeoutOrNull
 import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistRepository
-
+import com.example.jazzlibraryktroomjpcompose.ui.search.SearchCommand
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistNameError
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSpec
+import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistBatchResult
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -61,6 +66,9 @@ class MainViewModel @Inject constructor(
 
 
     private var lastBackPressTime = 0L
+
+    private val _toast = Channel<String>(Channel.BUFFERED)
+    val toastMessages = _toast.receiveAsFlow()
 
     // UI State
     private val _uiState = MutableStateFlow(MainUiState())
@@ -548,7 +556,7 @@ class MainViewModel @Inject constructor(
     }
 
     // NEW: Helper to show snackbar messages
-    private fun showSnackbar(message: String) {
+    fun showSnackbar(message: String) {
         viewModelScope.launch {
             _errorMessage.value = message
             _showError.value = true
@@ -1255,6 +1263,46 @@ class MainViewModel @Inject constructor(
 
         _currentFilterPath.value = updatedPath
         _filterState.update { it.copy(currentFilterPath = updatedPath) }
+    }
+
+
+    fun executeSearchCommand(command: SearchCommand) {
+        when (command) {
+            is SearchCommand.CreatePlaylists -> executeCreatePlaylistsCommand(command.specs)
+        }
+    }
+
+    private fun executeCreatePlaylistsCommand(specs: List<PlaylistSpec>) {
+        viewModelScope.launch {
+            when (val result = playlistRepository.createPlaylists(specs)) {
+                is PlaylistBatchResult.Ok -> {
+                    val count = result.ids.size
+                    val videos = result.totalVideosAdded
+                    val skipped = result.skippedVideoIds
+
+                    val base = buildString {
+                        append("Created $count playlist(s)")
+                        if (videos > 0) append(" with $videos video(s)")
+                    }
+                    _toast.trySend(base)
+
+                    if (skipped > 0) {
+                        _toast.trySend(
+                            "$skipped video ID(s) do not exist in your DB version — try refreshing data"
+                        )
+                    }
+                }
+                is PlaylistBatchResult.Invalid -> {
+                    val offending = result.offendingName?.let { " '$it'" } ?: ""
+                    val msg = when (result.error) {
+                        PlaylistNameError.EMPTY -> "Cannot create playlists: empty name$offending"
+                        PlaylistNameError.TOO_LONG -> "Cannot create playlists: name too long$offending"
+                        PlaylistNameError.DUPLICATE -> "Cannot create playlists: duplicate name$offending"
+                    }
+                    _toast.trySend(msg)
+                }
+            }
+        }
     }
 
 }

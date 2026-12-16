@@ -55,6 +55,8 @@ android {
         }
     }}
 
+
+
 dependencies {
     implementation(libs.androidx.core.ktx)                    // Core KTX extensions for Android framework
     implementation(libs.androidx.lifecycle.runtime.ktx)       // Lifecycle runtime KTX extensions
@@ -92,6 +94,7 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.gson)
 
     // ===== LIFECYCLE =====
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
