@@ -8,9 +8,21 @@ import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.PlaylistRoo
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.PlaylistSummaryRow
 import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.PlaylistVideoRoomEntity
 import kotlinx.coroutines.flow.Flow
+import androidx.room.ColumnInfo
+
+data class PlaylistVideoMembershipRow(
+    @ColumnInfo(name = "video_key") val videoKey: String,
+    @ColumnInfo(name = "playlist_id") val playlistId: Long,
+    @ColumnInfo(name = "playlist_name") val playlistName: String,
+    @ColumnInfo(name = "playlist_position") val playlistPosition: Int,
+    @ColumnInfo(name = "video_count") val videoCount: Int
+)
 
 @Dao
 interface PlaylistDao {
+
+
+
     @Query(
         """
         SELECT p.id AS id, p.name AS name, p.position AS position,
@@ -72,4 +84,21 @@ interface PlaylistDao {
         """
     )
     suspend fun updateVideoPosition(playlistId: Long, videoKey: String, position: Int)
+
+
+    @Query(
+        """
+    SELECT pv.video_key AS video_key,
+           p.id AS playlist_id,
+           p.name AS playlist_name,
+           p.position AS playlist_position,
+           (SELECT COUNT(*) FROM playlist_videos pv2 WHERE pv2.playlist_id = p.id) AS video_count
+    FROM playlist_videos pv
+    JOIN playlists p ON p.id = pv.playlist_id
+    ORDER BY p.position ASC, p.id ASC
+    """
+    )
+    fun observeVideoPlaylistMembership(): Flow<List<PlaylistVideoMembershipRow>>
+
+
 }

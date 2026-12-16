@@ -54,6 +54,11 @@ class PlaylistViewModel @Inject constructor(
                 emptyList()
             )
 
+    val videoPlaylistsMap: StateFlow<Map<String, List<PlaylistSummary>>> =
+        repository.observeVideoPlaylistMembership()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+
     init {
         viewModelScope.launch {
             repository.playlists.collect { playlists ->
@@ -81,6 +86,21 @@ class PlaylistViewModel @Inject constructor(
         openMenu(MenuPage.PlaylistVideoMenu(videoKey, playlistId))
 
     fun openPlaylistDropdown() = openMenu(MenuPage.PlaylistDropdown)
+
+
+    fun openVideoPlaylists(videoKey: String) = openMenu(MenuPage.VideoPlaylists(videoKey))
+
+    fun onPlaylistSelectedFromVideoModal(playlistId: Long) {
+        val playlist = playlistSummary(playlistId) ?: return
+        savedStateHandle[KEY_SELECTED_PLAYLIST] = playlist.id
+        // selected = playlist  → PlaylistTab shows its card
+        // highlightedPlaylistId = null → no outline (you asked "do not highlight")
+        _uiState.update { it.copy(selected = playlist, highlightedPlaylistId = null) }
+        viewModelScope.launch {
+            eventChannel.send(PlaylistEvent.NavigateToPlaylistTab)
+        }
+        dismissMenu()
+    }
 
     fun openNewPlaylist() =
         openMenu(MenuPage.NamePlaylist(NameMode.Create, initialName = ""))

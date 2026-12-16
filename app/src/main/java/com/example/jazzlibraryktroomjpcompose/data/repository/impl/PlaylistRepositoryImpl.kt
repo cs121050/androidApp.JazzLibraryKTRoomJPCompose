@@ -40,6 +40,20 @@ class PlaylistRepositoryImpl @Inject constructor(
     override fun observeVideoKeys(playlistId: Long): Flow<List<String>> =
         dao.observeVideoKeys(playlistId)
 
+    override fun observeVideoPlaylistMembership(): Flow<Map<String, List<PlaylistSummary>>> =
+        dao.observeVideoPlaylistMembership().map { rows ->
+            rows.groupBy { it.videoKey }.mapValues { (_, list) ->
+                list.map {
+                    PlaylistSummary(
+                        id = it.playlistId,
+                        name = it.playlistName,
+                        position = it.playlistPosition,
+                        videoCount = it.videoCount
+                    )
+                }
+            }
+        }
+
     override suspend fun createPlaylist(name: String): PlaylistNameResult {
         val normalizedName = name.trim()
         validateName(normalizedName, excludeId = NO_ID)?.let {
