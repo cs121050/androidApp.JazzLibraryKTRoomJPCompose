@@ -287,7 +287,25 @@ fun SmartSearchBar(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
-                    if (text.isNotBlank()) performSearch(text, mode)
+                    if (text.isNotBlank()) {
+                        when (val parsed = SearchCommandParser.parse(text)) {
+                            is ParseResult.Success -> {
+                                viewModel.executeSearchCommand(parsed.command)
+                                text = ""
+                                showSuggestions = false
+                                isScrollLocked = false
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }
+                            is ParseResult.Failure -> {
+                                // Keep text, dropdown, and focus so the user can fix and retry.
+                                viewModel.showSnackbar(parsed.error)
+                            }
+                            ParseResult.NotACommand -> {
+                                performSearch(text, mode)
+                            }
+                        }
+                    }
                 })
             )
 

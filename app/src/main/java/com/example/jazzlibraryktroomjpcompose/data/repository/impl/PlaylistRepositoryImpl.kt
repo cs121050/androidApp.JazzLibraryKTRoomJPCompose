@@ -8,11 +8,15 @@ import com.example.jazzlibraryktroomjpcompose.data.local.db.entities.PlaylistVid
 import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistNameError
 import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistNameResult
 import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSummary
+import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistBatchResult
 import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSpec
+import kotlinx.coroutines.flow.firstOrNull
+import com.example.jazzlibraryktroomjpcompose.data.mappers.VideoMapper
 
 @Singleton
 class PlaylistRepositoryImpl @Inject constructor(
@@ -42,6 +46,10 @@ class PlaylistRepositoryImpl @Inject constructor(
             return PlaylistNameResult.Invalid(it)
         }
 
+
+
+
+
         return try {
             val id = database.withTransaction {
                 dao.insertPlaylist(
@@ -55,6 +63,93 @@ class PlaylistRepositoryImpl @Inject constructor(
             PlaylistNameResult.Ok(id)
         } catch (_: SQLiteConstraintException) {
             PlaylistNameResult.Invalid(PlaylistNameError.DUPLICATE)
+        }
+    }
+
+
+
+    override suspend fun createPlaylists(specs: List<PlaylistSpec>): PlaylistBatchResult {
+        val normalized = specs.map { PlaylistSpec(it.name.trim(), it.videoIds.distinct()) }
+
+        // Only empty name is rejected. Dup / long are handled by auto-rename below.
+        for (spec in normalized) {
+            if (spec.name.isEmpty()) {
+                return PlaylistBatchResult.Invalid(PlaylistNameError.EMPTY, spec.name)
+            }
+            if (spec.name.length > MAX_NAME_LENGTH) {
+                return PlaylistBatchResult.Invalid(PlaylistNameError.TOO_LONG, spec.name)
+            }
+        }
+
+        // Resolve videoIds (DB primary keys) → locationIds (playlist video keys).
+        // Done outside the transaction — collecting a Flow inside withTransaction can deadlock.
+        var skippedCount = 0
+        val resolved: List<Pair<String, List<String>>> = normalized.map { spec ->
+            val locationIds = spec.videoIds.mapNotNull { videoId ->
+                val video = database.videoDao().getVideoById(videoId).firstOrNull()
+                if (video == null) {
+                    skippedCount++
+                    null
+                } else {
+                    video.locationId
+                }
+            }
+            spec.name to locationIds
+        }
+
+        return try {
+            database.withTransaction {
+                val ids = mutableListOf<Long>()
+                var totalVideos = 0
+                val usedNames = mutableSetOf<String>()
+
+                for ((rawName, locationIds) in resolved) {
+                    // Auto-rename to avoid collision with DB or earlier entries in this batch.
+                    var candidate = rawName
+                    var suffix = 2
+                    while (candidate in usedNames || dao.countByName(candidate, NO_ID) > 0) {
+                        val suffixStr = " $suffix"
+                        val base = if (rawName.length + suffixStr.length <= MAX_NAME_LENGTH) {
+                            rawName
+                        } else {
+                            rawName.take((MAX_NAME_LENGTH - suffixStr.length).coerceAtLeast(1))
+                        }
+                        candidate = "$base$suffixStr"
+                        suffix++
+                        if (suffix > 99_999) {
+                            throw BatchValidationException(PlaylistNameError.DUPLICATE, rawName)
+                        }
+                    }
+                    usedNames.add(candidate)
+
+                    val playlistId = dao.insertPlaylist(
+                        PlaylistRoomEntity(
+                            name = candidate,
+                            position = dao.nextPlaylistPosition(),
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                    ids += playlistId
+
+                    for (locationId in locationIds) {
+                        val rowId = dao.insertVideo(
+                            PlaylistVideoRoomEntity(
+                                playlistId = playlistId,
+                                videoKey = locationId,
+                                position = dao.nextVideoPosition(playlistId),
+                                addedAt = System.currentTimeMillis()
+                            )
+                        )
+                        if (rowId != -1L) totalVideos++
+                    }
+                }
+
+                PlaylistBatchResult.Ok(ids, totalVideos, skippedCount)
+            }
+        } catch (e: BatchValidationException) {
+            PlaylistBatchResult.Invalid(e.error, e.name)
+        } catch (_: SQLiteConstraintException) {
+            PlaylistBatchResult.Invalid(PlaylistNameError.DUPLICATE, null)
         }
     }
 
@@ -126,4 +221,11 @@ class PlaylistRepositoryImpl @Inject constructor(
         const val MAX_NAME_LENGTH = 40
         const val NO_ID = -1L
     }
+
+    private class BatchValidationException(
+        val error: PlaylistNameError,
+        val name: String
+    ) : Exception("Batch validation failed: $error ($name)")
+
+
 }

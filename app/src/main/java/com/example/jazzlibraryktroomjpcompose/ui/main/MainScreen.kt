@@ -179,6 +179,8 @@
         val showError by viewModel.showError.collectAsState()
         val errorMessage by viewModel.errorMessage.collectAsState()
 
+
+
 // Keep the drawer in the composition through the close animation.
         val drawerProgress = animateFloatAsState(
             targetValue = if (leftDrawerState == DrawerState.OPEN) 1f else 0f,
@@ -188,6 +190,12 @@
 
         val context = LocalContext.current
         val isRefreshing by viewModel.isRefreshing.collectAsState()
+
+        LaunchedEffect(Unit) {
+            viewModel.toastMessages.collect { message ->
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
 
         val playerStableState by playerViewModel.stableState.collectAsState()
         val playerSession by playerViewModel.playerSession.collectAsState()
