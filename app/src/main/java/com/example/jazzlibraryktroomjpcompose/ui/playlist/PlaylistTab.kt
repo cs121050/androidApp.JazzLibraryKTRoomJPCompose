@@ -65,6 +65,9 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.jazzlibraryktroomjpcompose.R
+import androidx.compose.foundation.combinedClickable
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistViewModel
 
 /**
  * What the playlist tab needs to draw one video row. Build it from your own Video in part 5.
@@ -103,6 +106,7 @@ fun PlaylistTab(
     onVideoClick: (PlaylistVideoUi) -> Unit,
     onVideoLongPress: (PlaylistVideoUi) -> Unit,
     onVideosReordered: (List<String>) -> Unit,
+    onHeaderLongPress: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (!state.isLoaded) {
@@ -146,7 +150,18 @@ fun PlaylistTab(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = selected != null, onClick = onHeaderTap),
+                            .combinedClickable(
+                                enabled = selected != null,
+                                onClick = onHeaderTap,
+                                onLongClick = {
+                                    selected?.let { playlist ->
+                                        // Same anchor the dropdown uses: right edge of the menu starts at chip-left + dropdown width,
+                                        // top at chip-bottom + gap. Keeps the menu visually consistent with the playlist dropdown.
+                                        menuAnchor.offset = Offset(chipLeft + dropdownWidthPx, chipBottom + gapPx)
+                                        onHeaderLongPress(playlist.id)
+                                    }
+                                }
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (selected != null) {
