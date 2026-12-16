@@ -296,14 +296,17 @@ class JazzRepositoryImpl(
             Log.d("JazzRepositoryImpl", "🔍 Search mode=$searchMode, query='$searchQuery'")
 
             // 1. VIDEOS: apply search only if mode == 0
+            // 1. VIDEOS: video-name query in mode 0, artist-name query in mode 1
             val videoSearchQuery = if (searchMode == 0) searchQuery else ""
-            Log.d("JazzRepositoryImpl", "🎬 Video search query='$videoSearchQuery'")
+            val videoArtistSearchQuery = if (searchMode == 1) searchQuery else ""
+            Log.d("JazzRepositoryImpl", "🎬 Video search query='$videoSearchQuery', artist search query='$videoArtistSearchQuery'")
             val videosFlow = database.videoDao().getVideosByMultipleFilters(
                 instrumentId = instrumentFilter?.entityId ?: 0,
                 artistId = artistFilter?.entityId ?: 0,
                 durationId = durationFilter?.entityId ?: 0,
                 typeId = typeFilter?.entityId ?: 0,
-                searchQuery = videoSearchQuery
+                searchQuery = videoSearchQuery,
+                artistSearchQuery = videoArtistSearchQuery
             )
 
             // 2. ALBUMS: apply search only if mode == 2

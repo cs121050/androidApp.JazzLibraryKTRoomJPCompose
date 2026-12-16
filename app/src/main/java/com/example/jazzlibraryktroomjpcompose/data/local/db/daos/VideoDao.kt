@@ -232,6 +232,11 @@ interface VideoDao {
       AND (:artistId = 0 OR vca.artist_id = :artistId)
       AND v.video_availability = '1'
       AND (v.video_name LIKE '%' || :searchQuery || '%')
+      AND (
+            :artistSearchQuery = ''
+            OR a.artist_name LIKE '%' || :artistSearchQuery || '%'
+            OR a.artist_surname LIKE '%' || :artistSearchQuery || '%'
+          )
     ORDER BY v.video_name
 """)
     fun getVideosByMultipleFilters(
@@ -239,9 +244,9 @@ interface VideoDao {
         artistId: Int = 0,
         durationId: Int = 0,
         typeId: Int = 0,
-        searchQuery: String = ""
+        searchQuery: String = "",
+        artistSearchQuery: String = ""
     ): Flow<List<VideoRoomEntity>>
-
 
 
     @Delete
