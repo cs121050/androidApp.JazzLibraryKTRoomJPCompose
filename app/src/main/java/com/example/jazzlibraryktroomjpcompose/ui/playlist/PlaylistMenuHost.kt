@@ -129,15 +129,22 @@ fun PlaylistMenuHost(
     onShareVideo: (videoKey: String) -> Unit,
     onBrowseVideo: (videoKey: String) -> Unit,
     onMessage: (String) -> Unit,
+    onOpenPlaylistTab: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val stack by viewModel.menuStack.collectAsState()
     val tabState by viewModel.uiState.collectAsState()
 
+    val videoPlaylistsMap by viewModel.videoPlaylistsMap.collectAsState()
+
     var flashKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
-            if (event is PlaylistEvent.NameRejected) flashKey++ else playlistEventMessage(event)?.let(onMessage)
+            when (event) {
+                is PlaylistEvent.NameRejected -> flashKey++
+                PlaylistEvent.NavigateToPlaylistTab -> onOpenPlaylistTab()
+                else -> playlistEventMessage(event)?.let(onMessage)
+            }
         }
     }
 
@@ -215,6 +222,7 @@ fun PlaylistMenuHost(
                                 MenuPageContent(
                                     page = current,
                                     state = tabState,
+                                    videoPlaylistsMap = videoPlaylistsMap,
                                     wide = wide,
                                     flashKey = flashKey,
                                     viewModel = viewModel,
@@ -246,6 +254,7 @@ fun playlistEventMessage(event: PlaylistEvent): String? = when (event) {
     is PlaylistEvent.VideoRemoved -> "Removed from ${event.playlistName}"
     PlaylistEvent.PlaylistDeleted -> "Playlist deleted"
     is PlaylistEvent.NameRejected -> null // shown as the red flash on the text field, not as a message
+    PlaylistEvent.NavigateToPlaylistTab -> null
 }
 
 // ───────────────────────────── pages ─────────────────────────────
@@ -256,6 +265,7 @@ private fun MenuPageContent(
     state: PlaylistTabState,
     wide: Dp,
     flashKey: Int,
+    videoPlaylistsMap: Map<String, List<PlaylistSummary>>,
     viewModel: PlaylistViewModel,
     onShareVideo: (String) -> Unit,
     onBrowseVideo: (String) -> Unit,
@@ -328,6 +338,14 @@ private fun MenuPageContent(
             onBack = viewModel::menuBack,
             onDone = { text -> viewModel.onNameSubmitted(page, text) }
         )
+
+        is MenuPage.VideoPlaylists -> VideoPlaylistsPage(
+            playlists = videoPlaylistsMap[page.videoKey] ?: emptyList(),
+            width = wide,
+            onBack = viewModel::menuBack,
+            onSelect = { viewModel.onPlaylistSelectedFromVideoModal(it) },
+            onLongPress = viewModel::onPlaylistLongPressed
+        )
     }
 }
 
@@ -340,6 +358,34 @@ private fun ScrollableMenu(width: Dp, content: @Composable () -> Unit) {
             .heightIn(max = ModalMaxHeight)
             .verticalScroll(rememberScrollState())
     ) { content() }
+}
+
+@Composable
+private fun VideoPlaylistsPage(
+    playlists: List<PlaylistSummary>,
+    width: Dp,
+    onBack: () -> Unit,
+    onSelect: (Long) -> Unit,
+    onLongPress: (Long) -> Unit
+) {
+    Column(Modifier.width(width)) {
+        MenuHeader(title = "In playlists", onBack = null)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (playlists.isEmpty()) {
+            EmptyText("Not in any playlist")
+        } else {
+            LazyColumn(Modifier.heightIn(max = ListMaxHeight)) {
+                items(playlists, key = { it.id }) { playlist ->
+                    PlaylistRow(
+                        name = playlist.name,
+                        onClick = { onSelect(playlist.id) },
+                        onLongClick = { onLongPress(playlist.id) },
+                        trailing = playlist.videoCount.toString()
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

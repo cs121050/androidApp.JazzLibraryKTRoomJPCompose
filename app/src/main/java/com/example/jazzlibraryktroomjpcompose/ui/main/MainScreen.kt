@@ -304,6 +304,9 @@
             it.categoryId == FilterPath.CATEGORY_PLAYLIST
         }
 
+        var lastActivePlaylistFilterId by remember { mutableStateOf<Long?>(null) }
+
+
         LaunchedEffect(
             activePlaylistFilter?.playlistId,
             playlistUiState.isLoaded,
@@ -316,15 +319,24 @@
                 playlistUiState.playlistsCustomOrder.firstOrNull { it.id == id }
             }
 
+            // Case 1: the active filter's playlist was deleted → clear the filter.
             if (activeId != null && playlist == null) {
                 viewModel.removePlaylistFilter()
                 playlistViewModel.onActivePlaylistFilterChanged(null)
-            } else {
+                lastActivePlaylistFilterId = null
+                return@LaunchedEffect
+            }
+
+            // Case 2: the active filter actually changed → sync selected + highlight.
+            if (activeId != lastActivePlaylistFilterId) {
                 playlistViewModel.onActivePlaylistFilterChanged(activeId)
                 if (playlist != null) {
                     viewModel.updatePlaylistFilterName(playlist.id, playlist.name)
                 }
+                lastActivePlaylistFilterId = activeId
             }
+            // Else: playlistsCustomOrder changed for some other reason (rename/delete/add/reorder)
+            // while the active filter stayed the same → do nothing. Don't clobber `selected`.
         }
 
         LaunchedEffect(Unit) {
@@ -661,6 +673,10 @@
                                                             menuAnchor.offset = rootOffset
                                                             playlistViewModel.openVideoMenu(videoKey)
                                                         },
+                                                        onPlaylistBadgeClickAtRoot = { videoKey, rootOffset ->
+                                                            menuAnchor.offset = rootOffset
+                                                            playlistViewModel.openVideoPlaylists(videoKey)
+                                                        },
                                                         onCardTitleClick = { videoId ->
                                                             viewModel.onCardTitleClick(videoId)
                                                         }
@@ -774,14 +790,22 @@
                                             onDropdownClick = playlistViewModel::openPlaylistDropdown,
                                             onPlusClick = playlistViewModel::openNewPlaylist,
                                             onVideoClick = { item ->
-                                                val orderedVideos = playlistVideoKeys.mapNotNull { key ->
-                                                    uiState.videos.firstOrNull { it.locationId == key }
-                                                }
-                                                val startIndex = orderedVideos.indexOfFirst { it.locationId == item.key }
-                                                val video = orderedVideos.getOrNull(startIndex)
+                                                val video = uiState.videos.firstOrNull { it.locationId == item.key }
                                                 val youtubeId = video?.let { extractYouTubeVideoId(it.path) }
+                                                if (video == null || youtubeId == null) return@PlaylistTab
 
-                                                if (video != null && youtubeId != null) {
+                                                val activePlaylistId = filterState.currentFilterPath
+                                                    .firstOrNull { it.categoryId == FilterPath.CATEGORY_PLAYLIST }
+                                                    ?.playlistId
+                                                val isPlaylistActive = activePlaylistId != null &&
+                                                        activePlaylistId == playlistUiState.selected?.id
+
+                                                if (isPlaylistActive) {
+                                                    // Playlist chip is in the filter path → keep playlist-filtered queue.
+                                                    val orderedVideos = playlistVideoKeys.mapNotNull { key ->
+                                                        uiState.videos.firstOrNull { it.locationId == key }
+                                                    }
+                                                    val startIndex = orderedVideos.indexOfFirst { it.locationId == item.key }
                                                     playerViewModel.loadVideo(
                                                         videoId = youtubeId,
                                                         cardId = video.locationId,
@@ -792,6 +816,19 @@
                                                         typeOfMedia = 0,
                                                         playlist = orderedVideos.map { PlaylistItem.VideoItem(it) },
                                                         startIndex = startIndex
+                                                    )
+                                                } else {
+                                                    // Not active: load directly, no replacement queue (history-card behavior).
+                                                    playerViewModel.loadVideo(
+                                                        videoId = youtubeId,
+                                                        cardId = video.locationId,
+                                                        currentFilterPath = filterState.currentFilterPath,
+                                                        startInMiniMode = true,
+                                                        mediaDbId = video.id,
+                                                        filterPathId = currentFilterPathId,
+                                                        typeOfMedia = 0,
+                                                        playlist = emptyList(),
+                                                        startIndex = 0
                                                     )
                                                 }
                                             },
@@ -1240,6 +1277,15 @@
                     },
                     onMessage = { message ->
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    },
+                    onOpenPlaylistTab = {
+                        viewModel.setCurrentTab(MainTab.PLAYLISTS)
+                        playerViewModel.setCurrentTab(MainTab.PLAYLISTS)
+                        // Defensive: if setCurrentTab alone doesn't minimize in your build,
+                        // this guarantees the card-mode anchor is dropped.
+                        if (playerStableState.isVisible && !playerStableState.isInMiniMode) {
+                            playerViewModel.minimizePlayer()
+                        }
                     },
                     modifier = Modifier.zIndex(20f)
                 )

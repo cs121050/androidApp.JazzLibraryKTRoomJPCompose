@@ -64,6 +64,8 @@ sealed interface MenuPage {
         val initialName: String,
         val videoKey: String? = null
     ) : MenuPage
+
+    data class VideoPlaylists(val videoKey: String) : MenuPage
 }
 
 sealed interface PlaylistEvent {
@@ -72,6 +74,8 @@ sealed interface PlaylistEvent {
     data class VideoRemoved(val playlistName: String) : PlaylistEvent
     data object PlaylistDeleted : PlaylistEvent
     data class NameRejected(val error: PlaylistNameError) : PlaylistEvent
+
+    data object NavigateToPlaylistTab : PlaylistEvent
 }
 
 sealed interface PlaylistFilterAction {

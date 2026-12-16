@@ -74,6 +74,12 @@ import com.example.jazzlibraryktroomjpcompose.ui.common.components.SkeletonBlock
 import androidx.compose.foundation.shape.CircleShape   // add near the other shape imports
 import androidx.compose.ui.geometry.Offset
 import com.example.jazzlibraryktroomjpcompose.ui.playlist.onLongPressAtRoot
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSummary
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
 
 @Composable
 fun VideoListContent(
@@ -85,14 +91,17 @@ fun VideoListContent(
     onActiveCardBoundsChanged: (String, IntOffset, IntSize) -> Unit,
     onCardTitleClick: (String) -> Unit,
     onVideoLongPressAtRoot: ((videoKey: String, rootOffset: Offset) -> Unit)? = null,
+    onPlaylistBadgeClickAtRoot: ((videoKey: String, rootOffset: Offset) -> Unit)? = null,
     onRefresh: () -> Unit
-    ) {
+) {
 
     val uiState by viewModel.uiState.collectAsState()
     val filterState by viewModel.filterState.collectAsState()
     val playerUiState by playerViewModel.stableState.collectAsState()
     val isPlayerVisible by viewModel.isPlayerVisible.collectAsState()
     val videoArtistsMap by viewModel.videoArtistsMap.collectAsState()
+    val videoPlaylistsMap by viewModel.videoPlaylistsMap.collectAsState()
+
     val currentFilterPathId by viewModel.currentFilterPathId.collectAsState()
     val currentTab by viewModel.currentTab.collectAsState()
 
@@ -240,6 +249,10 @@ fun VideoListContent(
                         },
                         onCardTitleClick = { onCardTitleClick(video.locationId) },
                         artists = videoArtistsMap[video.id] ?: emptyList(),
+                        playlists = videoPlaylistsMap[video.locationId] ?: emptyList(),
+                        onPlaylistBadgeClick = onPlaylistBadgeClickAtRoot?.let { callback ->
+                            { offset -> callback(video.locationId, offset) }
+                        },
                         onArtistClick = { artist ->
                             val alreadyFiltered = filterState.currentFilterPath.any {
                                 it.categoryId == FilterPath.CATEGORY_ARTIST && it.entityId == artist.id
@@ -289,6 +302,8 @@ fun VideoCard(
     onCardTitleClick: () -> Unit = {},
     artists: List<Artist> = emptyList(),
     onArtistClick: (Artist) -> Unit = {},
+    playlists: List<PlaylistSummary> = emptyList(),
+    onPlaylistBadgeClick: ((Offset) -> Unit)? = null,
     onActiveCardBoundsChanged: ((String, IntOffset, IntSize) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -379,9 +394,17 @@ fun VideoCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (playlists.isNotEmpty()) {
+                    var badgePosition by remember { mutableStateOf(Offset.Zero) }
+                    PlaylistBadge(
+                        count = playlists.size,
+                        modifier = Modifier.onGloballyPositioned { badgePosition = it.positionInRoot() },
+                        onClick = { onPlaylistBadgeClick?.invoke(badgePosition) }
+                    )
+                }
                 artists.forEach { artist ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.clickable { onArtistClick(artist) }
                     ) {
@@ -401,6 +424,41 @@ fun VideoCard(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistBadge(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = if (count == 1) CircleShape else RoundedCornerShape(16.dp), //8.dp to get rectaclish
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.clickable { onClick() }
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(
+                horizontal = if (count == 1) 6.dp else 8.dp,
+                vertical = 6.dp
+            )
+        ) {
+            Icon(
+                PlaylistIcon,
+                contentDescription = "In playlists",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            if (count > 1) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = if (count >= 5) "5+" else count.toString(),
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
         }
     }
@@ -480,7 +538,7 @@ private fun VideoCardSkeleton() {
             ) {
                 repeat(2) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Row(

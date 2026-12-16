@@ -13,6 +13,9 @@ interface PlaylistRepository {
     val playlists: Flow<List<PlaylistSummary>>
 
     fun observeVideoKeys(playlistId: Long): Flow<List<String>>
+    
+
+    fun observeVideoPlaylistMembership(): Flow<Map<String, List<PlaylistSummary>>>
 
     suspend fun createPlaylist(name: String): PlaylistNameResult
 

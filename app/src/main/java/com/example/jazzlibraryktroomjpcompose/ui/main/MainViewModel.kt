@@ -43,6 +43,7 @@ import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSpec
 import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistBatchResult
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSummary
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -243,6 +244,14 @@ class MainViewModel @Inject constructor(
         initialValue = emptyMap<Int, List<Artist>>()
     )
 
+    val videoPlaylistsMap: StateFlow<Map<String, List<PlaylistSummary>>> = playlistRepository
+        .observeVideoPlaylistMembership()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyMap()
+        )
+
     val albumArtistsMap: StateFlow<Map<Int, List<AlbumArtistInfo>>> = combine(
         artistRepository.getAllArtists(),
         associationRepository.getAllAlbumContainsArtists()
@@ -270,7 +279,16 @@ class MainViewModel @Inject constructor(
         val videos: List<Video>                 // domain Video objects
     )
 
+    private fun HistoryGroupItem.containsDeletedPlaylist(): Boolean =
+        filterPaths.any { f ->
+            f.categoryId == FilterPath.CATEGORY_PLAYLIST &&
+                    f.playlistId != null &&
+                    f.playlistId !in _playlistIds.value
+        }
+
     private val _enrichedHistory = MutableStateFlow<List<HistoryGroupItem>>(emptyList())
+    private val _playlistIds = MutableStateFlow<Set<Long>>(emptySet())
+
     val enrichedHistory: StateFlow<List<HistoryGroupItem>> = _enrichedHistory.asStateFlow()
 
     private val _maintenanceMode = MutableStateFlow(false)
@@ -283,6 +301,13 @@ class MainViewModel @Inject constructor(
         checkAndLoadData()
         loadSearchHistory()
         checkMaintenanceMode()
+
+
+        viewModelScope.launch {
+            playlistRepository.playlists
+                .map { list -> list.map { it.id }.toSet() }
+                .collect { ids -> _playlistIds.value = ids }
+        }
     }
 
     // NEW: Load search history from repository
@@ -367,17 +392,19 @@ class MainViewModel @Inject constructor(
     fun hasPreviousHistory(): Boolean {
         val entries = enrichedHistory.value
         val currentIndex = entries.indexOfFirst { it.timestamp == currentStateTimestamp }
-        return currentIndex != -1 && currentIndex < entries.size - 1
+        if (currentIndex == -1 || currentIndex >= entries.size - 1) return false
+        return entries.drop(currentIndex + 1).any { !it.containsDeletedPlaylist() }
     }
 
     fun goBack() {
         viewModelScope.launch {
             val entries = enrichedHistory.value
             val currentIndex = entries.indexOfFirst { it.timestamp == currentStateTimestamp }
-            if (currentIndex != -1 && currentIndex < entries.size - 1) {
-                val previousGroup = entries[currentIndex + 1]  // HistoryGroupItem
-                restoreFilterPathFromGroupItem(previousGroup)  // already exists
-            }
+            if (currentIndex == -1) return@launch
+            val next = entries.drop(currentIndex + 1)
+                .firstOrNull { !it.containsDeletedPlaylist() }
+                ?: return@launch
+            restoreFilterPathFromGroupItem(next)
         }
     }
 
