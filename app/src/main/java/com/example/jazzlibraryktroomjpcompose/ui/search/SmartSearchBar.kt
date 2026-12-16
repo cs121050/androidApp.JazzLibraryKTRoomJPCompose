@@ -95,16 +95,7 @@ fun SmartSearchBar(
     }
 
     // Add this here, before the LaunchedEffect and before the dropdown UI:
-    val historyToShow = when (mode) {
-        0 -> searchHistory.filter { entry ->
-            entry.mode == 0 &&
-                    entry.isMedia == 1 &&
-                    allVideos.any { video ->
-                        video.name.equals(entry.query, ignoreCase = true)
-                    }
-        }
-        else -> searchHistory.filter { it.mode == mode }
-    }
+    val historyToShow = searchHistory.filter { it.mode == mode }
 
     // Decide what to show: autocomplete or history
     val showAutocomplete = autocompleteItems.isNotEmpty()
@@ -331,17 +322,7 @@ fun SmartSearchBar(
                             }
                         }
                 ) {
-                    val historyToShow = when (mode) {
-                        0 -> searchHistory.filter { entry ->
-                            entry.mode == 0 &&
-                                    entry.isMedia == 1 &&
-                                    allVideos.any { video ->
-                                        video.name.equals(entry.query, ignoreCase = true)
-                                    }
-                        }
 
-                        else -> searchHistory.filter { it.mode == mode }
-                    }
 
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth(),
@@ -364,20 +345,10 @@ fun SmartSearchBar(
                                 SuggestionItem(
                                     entry = entry,
                                     onClick = {
-                                        if (entry.isMedia == 1) {
-                                            // Immediate filter/search (like autocomplete)
-                                            performSearch(entry.query, entry.mode, 1)
-                                        } else {
-
-
-                                            // Fill the search bar (no auto-search)
-                                            text = entry.query
-                                            mode = entry.mode
-                                            showSuggestions = false
-                                            isScrollLocked = false
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                        }
+                                        // Both played and unplayed entries now run immediately.
+                                        // performSearch writes the history entry back with isMedia = 1, so
+                                        // SuggestionItem's icon flips to play icon on the next interaction.
+                                        performSearch(entry.query, entry.mode, entry.isMedia ?: 0)
                                     },
                                     onDelete = {
                                         coroutineScope.launch { viewModel.deleteSearchHistoryEntry(entry) }
