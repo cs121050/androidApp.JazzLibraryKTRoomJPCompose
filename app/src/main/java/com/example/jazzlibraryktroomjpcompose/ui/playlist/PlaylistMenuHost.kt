@@ -307,15 +307,10 @@ private fun MenuPageContent(
             onReorder = viewModel::onPlaylistsReordered
         )
 
-        is MenuPage.PlaylistActions -> {
-            val name = state.playlistsCustomOrder.firstOrNull { it.id == page.playlistId }?.name.orEmpty()
-            Column(Modifier.width(WidthNarrow + 32.dp)) {
-                MenuHeader(title = name, onBack = viewModel::menuBack)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                MenuItem("Rename") { viewModel.onRenameClicked(page.playlistId) }
-                MenuDivider()
-                MenuItem("Delete") { viewModel.onDeleteClicked(page.playlistId) }
-            }
+        is MenuPage.PlaylistActions -> ScrollableMenu(WidthNarrow) {
+            MenuItem("Rename") { viewModel.onRenameClicked(page.playlistId) }
+            MenuDivider()
+            MenuItem("Delete") { viewModel.onDeleteClicked(page.playlistId) }
         }
 
         is MenuPage.DeletePlaylistConfirm -> ConfirmPage(

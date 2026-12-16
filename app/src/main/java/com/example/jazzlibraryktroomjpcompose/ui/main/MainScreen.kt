@@ -745,6 +745,7 @@
                                             state = playlistUiState,
                                             videos = playlistVideos,
                                             menuAnchor = menuAnchor,
+                                            onHeaderLongPress = { id -> playlistViewModel.onPlaylistLongPressed(id) },
                                             onHeaderTap = {
                                                 when (val action = playlistViewModel.onHeaderTapped()) {
                                                     is PlaylistFilterAction.ApplyFilter -> {
