@@ -307,6 +307,8 @@
         var lastActivePlaylistFilterId by remember { mutableStateOf<Long?>(null) }
 
 
+
+
         LaunchedEffect(
             activePlaylistFilter?.playlistId,
             playlistUiState.isLoaded,
@@ -787,6 +789,7 @@
                                                     PlaylistFilterAction.NoPlaylist -> Unit
                                                 }
                                             },
+                                            currentPlayingKey = playerStableState.activeCardId,
                                             onDropdownClick = playlistViewModel::openPlaylistDropdown,
                                             onPlusClick = playlistViewModel::openNewPlaylist,
                                             onVideoClick = { item ->

@@ -70,6 +70,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistCardSegment
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.playlistCardOutline
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.playlistVideoRowBackground
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.graphics.compositeOver
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.CardCorner
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.compositeOver
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.CardCorner
+import com.example.jazzlibraryktroomjpcompose.ui.playlist.drawSegmentOutline
 
 @Composable
 fun HistoryContent(
@@ -85,7 +100,12 @@ fun HistoryContent(
     val context = LocalContext.current
 
     val playerUiState by playerViewModel.stableState.collectAsState()
-    val currentPlayingDbId by playerViewModel.currentVideoDbIdState.collectAsState()
+
+
+    val rawCurrentPlayingDbId by playerViewModel.currentVideoDbIdState.collectAsState()
+    val activeCardId = playerUiState.activeCardId
+
+    val currentPlayingDbId = if (activeCardId != null) rawCurrentPlayingDbId else null
     val isPlayerVisible by viewModel.isPlayerVisible.collectAsState()
 
     val currentFilterPathId by viewModel.currentFilterPathId.collectAsState()
@@ -227,124 +247,148 @@ fun HistoryCard(
     val isCurrentFilterPath = item.filterPathId == currentFilterPathId
     var headerRootPosition by remember { mutableStateOf(Offset.Zero) }
 
+    val colors = MaterialTheme.colorScheme
+    val base = CardDefaults.cardColors().containerColor
+    val shape = RoundedCornerShape(CardCorner)
 
-    Card(
+    val container by animateColorAsState(
+        targetValue = if (isCurrentFilterPath)
+            colors.primary.copy(alpha = 0.04f).compositeOver(base)
+        else base,
+        animationSpec = tween(200),
+        label = "historyCardContainer"
+    )
+    val outlineAlpha by animateFloatAsState(
+        targetValue = if (isCurrentFilterPath) 1f else 0f,
+        animationSpec = tween(200),
+        label = "historyCardOutline"
+    )
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        elevation = CardDefaults.cardElevation(2.dp)
+            .padding(horizontal = 16.dp)
+            .background(container, shape)
+            .drawBehind {
+                if (outlineAlpha > 0f) {
+                    drawSegmentOutline(
+                        first = true,
+                        last = true,
+                        radius = CardCorner.toPx(),
+                        stroke = 1.5.dp.toPx(),
+                        color = colors.primary.copy(alpha = outlineAlpha)
+                    )
+                }
+            }
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            // Filter path chips row (clickable)
-            Row(
+        Column {
+            Spacer(Modifier.height(8.dp))
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onGloballyPositioned { headerRootPosition = it.positionInRoot() }
-                    .background(
-                        color = if (isCurrentFilterPath) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                        } else {
-                            Color.Transparent
-                        }
-                    )
-                    .pointerInput(item.filterPathId) {
-                        detectTapGestures(
-                            onTap = { onFilterPathClick() },
-                            onLongPress = { local -> onHeaderLongPress(headerRootPosition + local) }
-                        )
-                    }
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                if (item.filterPaths.isEmpty()) {
-                    // Dimmed "No Filter" chip
-                    Box(
-                        modifier = Modifier
-                            .wrapContentWidth()
-                            .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 1f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { headerRootPosition = it.positionInRoot() }
+                        .pointerInput(item.filterPathId) {
+                            detectTapGestures(
+                                onTap = { onFilterPathClick() },
+                                onLongPress = { local -> onHeaderLongPress(headerRootPosition + local) }
                             )
-                            .padding(
-                                horizontal = Dimens.chiptextHorizontalPadding,
-                                vertical = 6.dp
-                            )
-                    ) {
-                        Text(
-                            text = "  *  ",
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                } else {
-                    item.filterPaths.forEach { filter ->
-                        if (filter.categoryId == FilterPath.CATEGORY_SEARCH) {
-                            SearchChip(
-                                text = filter.entityName,
-                                onClick = onFilterPathClick,
-                                interactive = false,
-                                modifier = Modifier.shadow(
-                                    elevation = 0.dp,
-                                    shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                        }
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (item.filterPaths.isEmpty()) {
+                        // Dimmed "No Filter" chip
+                        Box(
+                            modifier = Modifier
+                                .wrapContentWidth()
+                                .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 1f)
                                 )
-                            )
-
-                        } else if (filter.categoryId == FilterPath.CATEGORY_PLAYLIST) {
-                            if (filter.isDeletedPlaylist) {
-                                // Chip is dimmed and non-restoring: tapping only tells the user the playlist is gone.
-                                // It intentionally does NOT call onFilterPathClick — restoring a path that references
-                                // a deleted playlist would just leave an orphan filter in the active path.
-                                SearchChip(
-                                    text = "Deleted playlist",
-                                    onClick = {
-                                        Toast.makeText(
-                                            context,
-                                            "This playlist has been deleted",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    interactive = false,
-                                    modifier = Modifier
-                                        .shadow(
-                                            elevation = 0.dp,
-                                            shape = RoundedCornerShape(Dimens.chipRoundedCorner)
-                                        )
-                                        .graphicsLayer { alpha = 0.5f },
-                                    icon = PlaylistIcon
+                                .padding(
+                                    horizontal = Dimens.chiptextHorizontalPadding,
+                                    vertical = 6.dp
                                 )
-                            } else {
+                        ) {
+                            Text(
+                                text = "  *  ",
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else {
+                        item.filterPaths.forEach { filter ->
+                            if (filter.categoryId == FilterPath.CATEGORY_SEARCH) {
                                 SearchChip(
                                     text = filter.entityName,
                                     onClick = onFilterPathClick,
+                                    interactive = false,
                                     modifier = Modifier.shadow(
                                         elevation = 0.dp,
                                         shape = RoundedCornerShape(Dimens.chipRoundedCorner)
-                                    ),
-                                    interactive = false,            // header Row owns gesture; toast handled by Row logic below
-                                    icon = PlaylistIcon
+                                    )
+                                )
+
+                            } else if (filter.categoryId == FilterPath.CATEGORY_PLAYLIST) {
+                                if (filter.isDeletedPlaylist) {
+                                    // Chip is dimmed and non-restoring: tapping only tells the user the playlist is gone.
+                                    // It intentionally does NOT call onFilterPathClick — restoring a path that references
+                                    // a deleted playlist would just leave an orphan filter in the active path.
+                                    SearchChip(
+                                        text = "Deleted playlist",
+                                        onClick = {
+                                            Toast.makeText(
+                                                context,
+                                                "This playlist has been deleted",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        },
+                                        interactive = false,
+                                        modifier = Modifier
+                                            .shadow(
+                                                elevation = 0.dp,
+                                                shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                            )
+                                            .graphicsLayer { alpha = 0.5f },
+                                        icon = PlaylistIcon
+                                    )
+                                } else {
+                                    SearchChip(
+                                        text = filter.entityName,
+                                        onClick = onFilterPathClick,
+                                        modifier = Modifier.shadow(
+                                            elevation = 0.dp,
+                                            shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                        ),
+                                        interactive = false,            // header Row owns gesture; toast handled by Row logic below
+                                        icon = PlaylistIcon
+                                    )
+                                }
+                            } else {
+                                FilterPathChip(
+                                    text = filter.entityName,
+                                    isSelected = false,
+                                    onClick = onFilterPathClick,
+                                    interactive = false,
+                                    modifier = Modifier.shadow(
+                                        elevation = 0.dp,
+                                        shape = RoundedCornerShape(Dimens.chipRoundedCorner)
+                                    )
                                 )
                             }
-                        } else {
-                            FilterPathChip(
-                                text = filter.entityName,
-                                isSelected = false,
-                                onClick = onFilterPathClick,
-                                interactive = false,
-                                modifier = Modifier.shadow(
-                                    elevation = 0.dp,
-                                    shape = RoundedCornerShape(Dimens.chipRoundedCorner)
-                                )
-                            )
                         }
                     }
                 }
             }
-
-            // Video list (only shown if isPlayerVisible is true)
-            if (isPlayerVisible && item.videos.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
+                // ... existing header Box ...
+                if (isPlayerVisible && item.videos.isNotEmpty()) {
                     item.videos.forEach { video ->
                         HistoryVideoRow(
                             video = video,
@@ -354,6 +398,7 @@ fun HistoryCard(
                         )
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -366,12 +411,21 @@ fun HistoryVideoRow(
     onClick: () -> Unit,
     onLongClick: (Offset) -> Unit = {}
 ) {
-    val isCurrentlyPlaying = video.id == currentPlayingDbId   // direct Int comparison
+    val isCurrentlyPlaying = video.id == currentPlayingDbId
     var rowRootPosition by remember { mutableStateOf(Offset.Zero) }
+
+    // Elevate only the playing row, so the pill floats above the card's outline.
+    val shadowElevation by animateDpAsState(
+        targetValue = if (isCurrentlyPlaying) 6.dp else 0.dp,
+        animationSpec = tween(200),
+        label = "historyRowShadow"
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(60.dp)
+            .playlistVideoRowBackground(highlighted = isCurrentlyPlaying)
             .onGloballyPositioned { rowRootPosition = it.positionInRoot() }
             .pointerInput(video.id) {
                 detectTapGestures(
@@ -379,28 +433,27 @@ fun HistoryVideoRow(
                     onLongPress = { local -> onLongClick(rowRootPosition + local) }
                 )
             }
-            .padding(4.dp)
-            .background(
-                color = if (isCurrentlyPlaying) MaterialTheme.colorScheme.surfaceVariant.copy(
-                    alpha = 1f
-                )
-                else Color.Transparent // or any default color
-            ),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Thumbnail
         val thumbnailUrl = video.getThumbnailUrl()
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(thumbnailUrl)
-                .crossfade(true)
-                .build(),
-            contentDescription = video.name,
-            modifier = Modifier.size(60.dp, 45.dp),
-            contentScale = ContentScale.Crop
-        )
-        // Title
+        Box(
+            Modifier
+                .size(width = 68.dp, height = 42.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(thumbnailUrl)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = video.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Text(
             text = video.name,
             style = MaterialTheme.typography.bodyMedium,
