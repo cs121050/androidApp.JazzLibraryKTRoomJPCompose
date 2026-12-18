@@ -252,6 +252,7 @@ class MainViewModel @Inject constructor(
             initialValue = emptyMap()
         )
 
+
     val albumArtistsMap: StateFlow<Map<Int, List<AlbumArtistInfo>>> = combine(
         artistRepository.getAllArtists(),
         associationRepository.getAllAlbumContainsArtists()
@@ -975,10 +976,18 @@ class MainViewModel @Inject constructor(
         _cardUiStates.update { it + (videoId to newState) }
     }
 
-    fun setCurrentTab(tab: MainTab) {
-        _currentTab.value = tab
-    } //(Later you can trigger data loading for the selected tab here)
 
+    var tabBeforePlaylists: MainTab = MainTab.VIDEOS
+        private set
+
+    fun setCurrentTab(tab: MainTab) {
+        val current = _currentTab.value
+        if (tab == MainTab.PLAYLISTS && current != MainTab.PLAYLISTS) {
+            // Entering PLAYLISTS from a non-PLAYLISTS tab: remember where we came from.
+            tabBeforePlaylists = current
+        }
+        _currentTab.value = tab
+    }
 
 
     private fun restoreHistoryState(entry: FilterPathRoomEntity) {
