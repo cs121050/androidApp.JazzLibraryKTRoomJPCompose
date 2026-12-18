@@ -256,6 +256,9 @@
             Log.d(TAG, "playback started for videoId=$videoId")
 
             // Save to history (filter_path_contains_media)
+            // Save to history, then emit "history changed" — emit must happen AFTER the
+// DB insert, otherwise HistoryContent's collector can call loadEnrichedHistory()
+// before the new row lands and show stale data (the "click next to see it" bug).
             if (mediaDbId != null && filterPathId != null && filterPathId > 0) {
                 viewModelScope.launch {
                     val entry = FilterPathContainsMediaRoomEntity(
@@ -266,7 +269,6 @@
                     val inserted = filterPathContainsMediaDao.insertIfParentsExist(entry)
 
                     if (inserted) {
-                        _currentFilterPathMedia.value = entry
                         Log.d(
                             TAG,
                             "Saved to history: filterPathId=$filterPathId, " +
@@ -280,7 +282,15 @@
                         )
                     }
                     _currentFilterPathMedia.value = entry
-                    Log.d(TAG, "Saved to history: filterPathId=$filterPathId, mediaDbId=$mediaDbId, type=$typeOfMedia")
+
+                    // NOW notify the UI — the row is guaranteed to be committed.
+                    _videoChangedEvent.emit(Unit)
+                }
+            } else {
+                // No history save is needed (filterPathId was null). Still emit so any
+                // other observers that care about "video changed" keep working.
+                viewModelScope.launch {
+                    _videoChangedEvent.emit(Unit)
                 }
             }
 
