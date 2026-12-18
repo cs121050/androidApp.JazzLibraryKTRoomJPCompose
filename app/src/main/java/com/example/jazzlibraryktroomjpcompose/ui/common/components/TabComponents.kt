@@ -393,7 +393,6 @@ fun VideoStatsRow(
                 }
 
                 2 -> {
-                    // Global toggle (show/hide players)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -401,7 +400,12 @@ fun VideoStatsRow(
                         IconToggleButton(
                             checked = currentTab == MainTab.PLAYLISTS,
                             onCheckedChange = { checked ->
-                                onTabSelected(if (checked) MainTab.PLAYLISTS else MainTab.VIDEOS)
+                                if (checked) {
+                                    onTabSelected(MainTab.PLAYLISTS)
+                                } else {
+                                    // Return to whatever tab was active before entering PLAYLISTS.
+                                    onTabSelected(viewModel.tabBeforePlaylists)
+                                }
                             }
                         ) {
                             Icon(
