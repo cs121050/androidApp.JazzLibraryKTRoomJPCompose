@@ -482,5 +482,36 @@
         }
 
 
+        /**
+         * Replaces the active session's playlist with a new order.
+         * The currently playing item is located in [newPlaylist] and currentIndex is
+         * updated to point at it, so "next" / "previous" continue from the right place
+         * in the new order.
+         *
+         * No-op if there is no session, or the currently playing item isn't in
+         * [newPlaylist] (e.g. the user switched to a different playlist, or the list
+         * content changed rather than just reordering).
+         */
+        fun reorderCurrentSession(newPlaylist: List<PlaylistItem>) {
+            if (newPlaylist.isEmpty()) return
+            _playerSession.update { session ->
+                if (session == null || session.playlist.isEmpty()) return@update session
 
+                val currentItem = session.playlist.getOrNull(session.currentIndex)
+                    ?: return@update session
+
+                val newIndex = newPlaylist.indexOfFirst { candidate ->
+                    isSamePlaylistItem(currentItem, candidate)
+                }
+                if (newIndex < 0) return@update session
+
+                session.copy(playlist = newPlaylist, currentIndex = newIndex)
+            }
+        }
+
+        private fun isSamePlaylistItem(a: PlaylistItem, b: PlaylistItem): Boolean = when {
+            a is PlaylistItem.VideoItem && b is PlaylistItem.VideoItem -> a.video.id == b.video.id
+            a is PlaylistItem.SongItem && b is PlaylistItem.SongItem -> a.song.songId == b.song.songId
+            else -> false
+        }
     }

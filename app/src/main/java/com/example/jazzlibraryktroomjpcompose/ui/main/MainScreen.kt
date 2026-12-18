@@ -307,7 +307,33 @@
         var lastActivePlaylistFilterId by remember { mutableStateOf<Long?>(null) }
 
 
+        // Keep the player's current session in sync with playlist reorders.
+// When the selected playlist's order changes (drag-to-reorder in PlaylistTab),
+// selectedVideoKeys emits the new order; if the player is currently playing
+// from that same playlist, rewrite the session's queue so "play next" uses
+// the new order.
+        LaunchedEffect(playlistVideoKeys) {
+            val session = playerSession ?: return@LaunchedEffect
+            if (session.playlist.isEmpty()) return@LaunchedEffect
 
+            val orderedVideos = playlistVideoKeys.mapNotNull { key ->
+                uiState.videos.firstOrNull { it.locationId == key }
+            }
+            if (orderedVideos.isEmpty()) return@LaunchedEffect
+
+            // Only rewrite for a pure reorder: the set of video IDs must be identical.
+            // If the playlist gained/lost videos, leave the session alone (nextVideo
+            // already handles an item that was removed from the list safely).
+            val sessionVideoIds = session.playlist
+                .mapNotNull { (it as? PlaylistItem.VideoItem)?.video?.id }
+                .toSet()
+            val newVideoIds = orderedVideos.map { it.id }.toSet()
+            if (sessionVideoIds.isEmpty() || sessionVideoIds != newVideoIds) return@LaunchedEffect
+
+            playerViewModel.reorderCurrentSession(
+                orderedVideos.map { PlaylistItem.VideoItem(it) }
+            )
+        }
 
         LaunchedEffect(
             activePlaylistFilter?.playlistId,
