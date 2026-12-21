@@ -72,6 +72,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
@@ -85,6 +86,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.jazzlibraryktroomjpcompose.domain.models.PlaylistSummary
 import com.example.jazzlibraryktroomjpcompose.domain.repository.PlaylistRepository
+import com.example.jazzlibraryktroomjpcompose.ui.main.openSystemCastSettings
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -128,6 +130,7 @@ fun PlaylistMenuHost(
     anchor: MenuAnchor,
     onShareVideo: (videoKey: String) -> Unit,
     onBrowseVideo: (videoKey: String) -> Unit,
+    onReportVideo: (videoKey: String) -> Unit = {},
     onMessage: (String) -> Unit,
     onOpenPlaylistTab: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -228,6 +231,7 @@ fun PlaylistMenuHost(
                                     viewModel = viewModel,
                                     onShareVideo = onShareVideo,
                                     onBrowseVideo = onBrowseVideo,
+                                    onReportVideo = onReportVideo,
                                     onMessage = onMessage
                                 )
                             }
@@ -269,13 +273,19 @@ private fun MenuPageContent(
     viewModel: PlaylistViewModel,
     onShareVideo: (String) -> Unit,
     onBrowseVideo: (String) -> Unit,
+    onReportVideo: (String) -> Unit,
     onMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     when (page) {
         is MenuPage.VideoMenu -> ScrollableMenu(WidthNarrow) {
             MenuItem("Add to playlist", trailing = "›") { viewModel.onAddToPlaylist(page.videoKey) }
             MenuDivider()
             MenuItem("Share") { onShareVideo(page.videoKey); viewModel.dismissMenu() }
+            MenuItem("Cast") {
+                openSystemCastSettings(context)
+                viewModel.dismissMenu()
+            }
             MenuItem("Browse") { onBrowseVideo(page.videoKey); viewModel.dismissMenu() }
             // TODO: report video (no backend yet). Shows a message for now.
             MenuItem("Report video") { onMessage("Report video: TODO"); viewModel.dismissMenu() }
@@ -317,10 +327,29 @@ private fun MenuPageContent(
             onReorder = viewModel::onPlaylistsReordered
         )
 
-        is MenuPage.PlaylistActions -> ScrollableMenu(WidthNarrow) {
-            MenuItem("Rename") { viewModel.onRenameClicked(page.playlistId) }
-            MenuDivider()
-            MenuItem("Delete") { viewModel.onDeleteClicked(page.playlistId) }
+        is MenuPage.PlaylistActions -> {
+            val playlistName = state.playlistsCustomOrder
+                .firstOrNull { it.id == page.playlistId }?.name
+                .orEmpty()
+
+            ScrollableMenu(WidthNarrow) {
+                MenuHeader(
+                    title = playlistName,
+                    onBack = if (page.showBack) viewModel::menuBack else null,
+                    leading = {
+                        Icon(
+                            PlaylistIcon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+                MenuDivider()
+                MenuItem("Rename") { viewModel.onRenameClicked(page.playlistId) }
+                MenuDivider()
+                MenuItem("Delete") { viewModel.onDeleteClicked(page.playlistId) }
+            }
         }
 
         is MenuPage.DeletePlaylistConfirm -> ConfirmPage(
@@ -422,7 +451,8 @@ private fun ChoosePage(
                     PlaylistRow(
                         name = playlist.name,
                         onClick = { onChosen(playlist.id) },
-                        onLongClick = { onLongPress(playlist.id) }
+                        onLongClick = { onLongPress(playlist.id) },
+                        trailing = playlist.videoCount.toString()
                     )
                 }
             }
@@ -566,6 +596,7 @@ internal fun MenuDivider() {
 internal fun MenuHeader(
     title: String,
     onBack: (() -> Unit)?,
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     Row(
@@ -577,8 +608,15 @@ internal fun MenuHeader(
     ) {
         if (onBack != null) {
             HeaderAction(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.primary)
+                Icon(
+                    Icons.Default.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
+        }
+        if (leading != null) {
+            leading()
         }
         Text(
             text = title,
