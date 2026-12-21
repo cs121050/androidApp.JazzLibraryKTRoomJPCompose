@@ -148,16 +148,18 @@ fun SearchChip(
     }
 
     val backgroundColor =
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = Color.Transparent
+
+    val pillShape = RoundedCornerShape(percent = 50)
 
     Box(
         modifier = modifier
             .then(if (interactive) Modifier.clickable(onClick = onClick) else Modifier)
             .widthIn(max = 190.dp)
             .height(Dimens.pathChipHeight)
-            .clip(RoundedCornerShape(Dimens.chipRoundedCorner))
+            .clip(pillShape)
             .background(backgroundColor)
             .border(
                 BorderStroke(1.dp, borderColor),
