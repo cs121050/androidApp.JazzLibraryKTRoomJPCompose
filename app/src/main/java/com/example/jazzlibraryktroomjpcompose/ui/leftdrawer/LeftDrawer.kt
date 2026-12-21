@@ -637,6 +637,29 @@ private fun openExternalUrl(context: Context, url: String) {
     }
 }
 
+private fun launchMail(context: Context, subject: String, body: String) {
+    val mailto = "mailto:sarrjazzlibrary@gmail.com" +
+            "?subject=" + Uri.encode(subject) +
+            "&body="    + Uri.encode(body)
+    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse(mailto)).apply {
+        putExtra(Intent.EXTRA_EMAIL, arrayOf("sarrjazzlibrary@gmail.com"))
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, body)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        val web = "https://mail.google.com/mail/?view=cm&fs=1" +
+                "&to="   + Uri.encode("sarrjazzlibrary@gmail.com") +
+                "&su="   + Uri.encode(subject) +
+                "&body=" + Uri.encode(body)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(web)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+}
+
 private fun sendContactEmail(
     context: Context,
     option: ContactOption,
@@ -707,6 +730,37 @@ private fun sendContactEmail(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
+    launchMail(context, subject, body)
+}
+
+fun sendVideoReportEmail(
+    context: Context,
+    videoTitle: String?,
+    videoId: String?
+) {
+    val versionName = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "Unknown"
+    } catch (_: Exception) { "Unknown" }
+    val deviceInfo = "Android SDK ${Build.VERSION.SDK_INT} — ${Build.MANUFACTURER} ${Build.MODEL}"
+
+    val title = videoTitle?.takeIf { it.isNotBlank() } ?: "Unknown title"
+    val link  = videoId?.let { "https://www.youtube.com/watch?v=$it" } ?: "Unknown link"
+    val subject = "Jazzli Video Report"
+    val body = """
+        Dear Jazzli,
+
+        I would like to report a problem with this video:
+
+        Video: $title
+        Link: $link
+
+        What is wrong with this video:
+
+        Jazzli version: $versionName
+        Device: $deviceInfo
+    """.trimIndent()
+
+    launchMail(context, subject, body)
 }
 
 @Composable

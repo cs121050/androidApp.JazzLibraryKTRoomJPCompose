@@ -57,7 +57,10 @@ sealed interface MenuPage {
         val excludePlaylistId: Long? = null
     ) : MenuPage
     data object PlaylistDropdown : MenuPage
-    data class PlaylistActions(val playlistId: Long) : MenuPage
+    data class PlaylistActions(
+        val playlistId: Long,
+        val showBack: Boolean = false
+    ) : MenuPage
     data class DeletePlaylistConfirm(val playlistId: Long) : MenuPage
     data class NamePlaylist(
         val mode: NameMode,

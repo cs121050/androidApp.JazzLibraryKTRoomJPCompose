@@ -150,7 +150,8 @@ class PlaylistViewModel @Inject constructor(
     }
 
     fun onPlaylistLongPressed(playlistId: Long) {
-        pushMenu(MenuPage.PlaylistActions(playlistId))
+        val showBack = _menuStack.value.isNotEmpty()
+        pushMenu(MenuPage.PlaylistActions(playlistId, showBack))
     }
 
     fun onPlaylistSelected(playlistId: Long) {
@@ -264,7 +265,16 @@ class PlaylistViewModel @Inject constructor(
                 }
             }
             eventChannel.send(PlaylistEvent.PlaylistDeleted)
-            dismissMenu()
+
+            // Pop the DeletePlaylistConfirm and any now-invalid PlaylistActions for the deleted playlist.
+            _menuStack.update { stack ->
+                val withoutConfirm =
+                    if (stack.lastOrNull() is MenuPage.DeletePlaylistConfirm) stack.dropLast(1)
+                    else stack
+                withoutConfirm.dropLastWhile {
+                    it is MenuPage.PlaylistActions && it.playlistId == playlistId
+                }
+            }
         }
     }
 
@@ -290,7 +300,12 @@ class PlaylistViewModel @Inject constructor(
                             else PlaylistEvent.VideoAlreadyInPlaylist(name)
                         )
                     }
-                    dismissMenu()
+
+                    // d7: rename returns to its parent menu (PlaylistActions); create keeps dismissing.
+                    when (page.mode) {
+                        is NameMode.Rename -> menuBack()
+                        NameMode.Create -> dismissMenu()
+                    }
                 }
             }
         }
