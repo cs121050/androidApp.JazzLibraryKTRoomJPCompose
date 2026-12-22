@@ -125,7 +125,9 @@
     import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistMenuHost
     import com.example.jazzlibraryktroomjpcompose.presentation.player.PlaylistItem
     import androidx.compose.material3.AlertDialog
-
+    import androidx.compose.material.icons.filled.SkipPrevious
+    import androidx.compose.material.icons.filled.SkipNext
+    import com.example.jazzlibraryktroomjpcompose.ui.leftdrawer.sendVideoReportEmail
 
     enum class AlbumGridTab { MAIN, FEATURED }
     enum class SortDirection { ASC, DESC }
@@ -233,6 +235,7 @@
         val isFullscreen = isLandscape && playerStableState.isVisible
 
         var miniPlayerHeight by remember { mutableStateOf(0.dp) }
+        var playerRootPosition by remember { mutableStateOf(Offset.Zero) }
 
         // --- System UI control for fullscreen ---
         val systemUiController = rememberSystemUiController()
@@ -893,9 +896,12 @@
                                 // that is itself being moved, which shrinks the deltas and makes
                                 // drag-to-close almost impossible to reach.
                                 val miniCardDragModifier = if (isMiniPlayer) {
+                                    val activeVideoKey = playerStableState.activeCardId
+
                                     Modifier.pointerInput(
                                         playerStableState.playerInstanceId,
-                                        currentFilterPathId
+                                        currentFilterPathId,
+                                        activeVideoKey
                                     ) {
                                         val horizontalPaddingPx = with(density) { 8.dp.toPx() }
                                         val verticalPaddingPx = with(density) { 8.dp.toPx() }
@@ -933,22 +939,44 @@
                                             } else {
                                                 var totalDrag = Offset.Zero
                                                 var dragging = false
+                                                var longPressFired = false
                                                 var pointerStillDown = true
+                                                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                                                val downTime = System.currentTimeMillis()
 
                                                 while (pointerStillDown) {
-                                                    val event = awaitPointerEvent()
-                                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                                    val event = if (!dragging && !longPressFired) {
+                                                        val remaining = longPressTimeout - (System.currentTimeMillis() - downTime)
+                                                        if (remaining > 0) {
+                                                            withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                                                        } else {
+                                                            awaitPointerEvent()
+                                                        }
+                                                    } else {
+                                                        awaitPointerEvent()
+                                                    }
 
+                                                    if (event == null) {
+                                                        // Long-press timeout reached on non-video area → open video menu.
+                                                        if (!dragging && !longPressFired) {
+                                                            longPressFired = true
+                                                            activeVideoKey?.let { key ->
+                                                                menuAnchor.offset = playerRootPosition + down.position
+                                                                playlistViewModel.openVideoMenu(key)
+                                                            }
+                                                        }
+                                                        continue
+                                                    }
+
+                                                    val change = event.changes.firstOrNull { it.id == down.id }
                                                     if (change == null || !change.pressed) {
                                                         pointerStillDown = false
-                                                    } else {
+                                                    } else if (!longPressFired) {
                                                         val delta = change.position - change.previousPosition
-
                                                         if (!dragging) {
                                                             totalDrag += delta
                                                             if (totalDrag.getDistance() > viewConfiguration.touchSlop) {
                                                                 dragging = true
-                                                                // catch up so the card sits exactly under the finger
                                                                 miniPlayerDragOffset += totalDrag
                                                                 change.consume()
                                                             }
@@ -961,11 +989,8 @@
 
                                                 if (dragging) {
                                                     if (miniPlayerDragOffset.getDistance() >= dismissThresholdPx) {
-                                                        // Close from where it was released. Do NOT reset the
-                                                        // offset first, or the card jumps back before vanishing.
                                                         playerViewModel.closePlayer(currentFilterPathId)
                                                     } else {
-                                                        // Gentle spring back to the corner.
                                                         miniSnapJob = coroutineScope.launch {
                                                             animate(
                                                                 typeConverter = Offset.VectorConverter,
@@ -975,9 +1000,7 @@
                                                                     dampingRatio = Spring.DampingRatioLowBouncy,
                                                                     stiffness = Spring.StiffnessLow
                                                                 )
-                                                            ) { value, _ ->
-                                                                miniPlayerDragOffset = value
-                                                            }
+                                                            ) { value, _ -> miniPlayerDragOffset = value }
                                                         }
                                                     }
                                                 }
@@ -994,12 +1017,18 @@
                                     isFullscreen -> Modifier
                                         .fillMaxSize()
                                         .zIndex(10f)
-                                        .pointerInput(Unit) {
-                                            detectTapGestures { offset ->
-                                                if (offset.y < topTapThresholdPx) {
-                                                    viewModel.setShowBars(true)
+                                        .pointerInput(playerStableState.activeCardId) {
+                                            detectTapGestures(
+                                                onTap = { offset ->
+                                                    if (offset.y < topTapThresholdPx) viewModel.setShowBars(true)
+                                                },
+                                                onLongPress = { offset ->
+                                                    playerStableState.activeCardId?.let { key ->
+                                                        menuAnchor.offset = playerRootPosition + offset
+                                                        playlistViewModel.openVideoMenu(key)
+                                                    }
                                                 }
-                                            }
+                                            )
                                         }
 
                                     isMiniPlayer -> Modifier
@@ -1047,6 +1076,7 @@
                                     modifier = playerModifier   // <-- no .then(miniCardDragModifier) here
                                         .onGloballyPositioned { coordinates ->
                                             miniPlayerHeight = with(density) { coordinates.size.height.toDp() }
+                                            playerRootPosition = coordinates.positionInRoot()
                                         },
                                     shape = if (isMiniPlayer) {
                                         AbsoluteRoundedCornerShape(
@@ -1123,55 +1153,41 @@
                                             Column(
                                                 modifier = Modifier
                                                     .width(35.dp)
-                                                    .fillMaxHeight(),
-                                                verticalArrangement = Arrangement.SpaceEvenly,
+                                                    .fillMaxHeight()
+                                                    .padding(top = 8.dp, bottom = 8.dp),
+                                                verticalArrangement = Arrangement.SpaceBetween,
                                                 horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
-                                                MiniPlayerControl(
-                                                    icon = Icons.Default.Close,
-                                                    description = "Close mini player",
-                                                    onClick = {
-                                                        playerViewModel.closePlayer(
-                                                            currentFilterPathId
-                                                        )
-                                                    }
-                                                )
-
-                                                MiniPlayerControl(
-                                                    icon = Icons.Default.ArrowBack,
-                                                    description = "Back",
-                                                    onClick = { returnToPlayingCard() }
-                                                )
-
-                                                MiniPlayerControl(
-                                                    icon = Icons.Default.Cast,
-                                                    description = "Cast",
-                                                    onClick = {
-                                                        openSystemCastSettings(context)
-                                                    }
-                                                )
-
-                                                MiniPlayerControl(
-                                                    icon = Icons.Default.Share,
-                                                    description = "Share",
-                                                    onClick = {
-                                                        shareYouTubeVideo(context, playerStableState.currentVideoId)
-                                                    }
-                                                )
-
-                                                MiniPlayerControl(
-                                                    icon = Icons.Default.Language,
-                                                    description = "Browser",
-                                                    onClick = { openYoutubeInBrowser(context, playerStableState.currentVideoId) }
-                                                )
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally , verticalArrangement = Arrangement.spacedBy(8.dp) ) {
+                                                    MiniPlayerControl(
+                                                        icon = Icons.Default.Close,
+                                                        description = "Close mini player",
+                                                        onClick = { playerViewModel.closePlayer(currentFilterPathId) }
+                                                    )
+                                                    MiniPlayerControl(
+                                                        icon = Icons.Default.ArrowBack,
+                                                        description = "Back",
+                                                        onClick = { returnToPlayingCard() }
+                                                    )
+                                                }
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp) ) {
+                                                    MiniPlayerControl(
+                                                        icon = Icons.Default.SkipPrevious,
+                                                        description = "Previous video",
+                                                        enabled = canGoPrevious,
+                                                        onClick = { playerViewModel.previousVideo() }
+                                                    )
+                                                    MiniPlayerControl(
+                                                        icon = Icons.Default.SkipNext,
+                                                        description = "Next video",
+                                                        enabled = canGoNext,
+                                                        onClick = { playerViewModel.nextVideo() }
+                                                    )
+                                                }
                                             }
                                         } else if (isFullscreen) {
                                             FullscreenControlsColumn(
                                                 onClose = { playerViewModel.closePlayer(currentFilterPathId) },
-                                                onBack = { Toast.makeText(context, "To Be Disabled in fullscreen", Toast.LENGTH_SHORT).show()  },
-                                                onCast = { openSystemCastSettings(context) },
-                                                onShare = { shareYouTubeVideo(context, playerStableState.currentVideoId) },
-                                                toBrowser = { openYoutubeInBrowser(context, playerStableState.currentVideoId) },
                                                 onPrevious = { playerViewModel.previousVideo() },
                                                 canGoPrevious = canGoPrevious,
                                                 canGoNext = canGoNext,
@@ -1297,6 +1313,11 @@
 
                         shareYouTubeVideo(context, videoId)
                     },
+                    onReportVideo = { videoKey ->
+                        val video = uiState.videos.firstOrNull { it.locationId == videoKey }
+                        val videoId = video?.let { extractYouTubeVideoId(it.path) }
+                        sendVideoReportEmail(context, video?.name, videoId)
+                    },
                     onBrowseVideo = { videoKey ->
                         val videoId = uiState.videos
                             .firstOrNull { it.locationId == videoKey }
@@ -1355,63 +1376,25 @@
         )
     }
 
-    @Composable
-    private fun SongListItem(
-        song: Song,
-        onClick: () -> Unit
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onClick() }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val thumbnailUrl = song.getThumbnailUrl()
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(thumbnailUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = song.songTitle,
-                modifier = Modifier.size(48.dp, 36.dp),
-                contentScale = ContentScale.Crop,
-                error = painterResource(R.drawable.ic_error)
-            )
-            Text(
-                text = song.songTitle ?: "Untitled",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                Icons.Default.PlayArrow,
-                contentDescription = "Play song",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-    }
 
     @Composable
     private fun MiniPlayerControl(
         icon: androidx.compose.ui.graphics.vector.ImageVector,
         description: String,
-        onClick: () -> Unit
+        onClick: () -> Unit,
+        enabled: Boolean = true
     ) {
         Box(
             modifier = Modifier
                 .size(25.dp)
-                .clickable(onClick = onClick),
+                .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = description,
                 modifier = Modifier.size(22.dp),
-                tint = MaterialTheme.colorScheme.onSurface
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
             )
         }
     }

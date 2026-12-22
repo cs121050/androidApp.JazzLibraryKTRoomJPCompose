@@ -40,7 +40,6 @@
         val stableState: StateFlow<PlayerStableState> = _stableState.asStateFlow()
 
         private val _dynamicState = MutableStateFlow(PlayerDynamicState())
-        val dynamicState: StateFlow<PlayerDynamicState> = _dynamicState.asStateFlow()
 
         private var playerInstanceCounter = 0
 
@@ -50,8 +49,7 @@
     
         // Event channel for communication with the UI (MainScreen)
         private val _playerEvents = MutableSharedFlow<PlayerEvent>()
-        val playerEvents: SharedFlow<PlayerEvent> = _playerEvents.asSharedFlow()
-    
+
         private val filterPathContainsMediaDao: FilterPathContainsMediaDao
             get() = database.filterPathContainsMediaDao()
     
@@ -121,7 +119,6 @@
         private fun updateMiniMode() {
             // Read from stable state to avoid relying on old uiState
             val currentStable = _stableState.value
-            val currentUi = _uiState.value
 
             val shouldBeMini = !_globalPlayerVisible.value || !_isCardVisible.value
             val isCurrentlyMini = currentStable.isInMiniMode

@@ -147,8 +147,8 @@ fun VideoStatsRow(
     val controlsAccessible = isPlayerVisible && isVideoPlaying
 
     val pagerState = rememberPagerState(
-        initialPage = if (controlsAccessible) 1 else 2,
-        pageCount = { 3 }
+        initialPage = if (controlsAccessible) 0 else 1,
+        pageCount = { 2 }
     )
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -173,16 +173,14 @@ fun VideoStatsRow(
         if (controlsAccessible) {
             // (iii) Playback became accessible: move to page 1, but do not
             // let this count as a user swipe for the auto-start effect.
-            if (pagerState.currentPage != 1) {
-                pendingProgrammaticTarget = 1
-                pagerState.animateScrollToPage(1)
+            if (pagerState.currentPage != 0) {
+                pendingProgrammaticTarget = 0
+                pagerState.animateScrollToPage(0)
             }
         } else {
-            // (ii) Controls are not accessible (player closed / hidden):
-            // return to page 2. Snap, don't animate, so we never pass through 1.
-            if (pagerState.currentPage != 2) {
-                pendingProgrammaticTarget = 2
-                pagerState.scrollToPage(2)
+            if (pagerState.currentPage != 1) {
+                pendingProgrammaticTarget = 1
+                pagerState.scrollToPage(1)
             }
         }
     }
@@ -234,7 +232,7 @@ fun VideoStatsRow(
         }
 
         // A genuine settle. Only fire the auto-start on 2 -> 1.
-        if (settled == 1 && lastSettledPage == 2) {
+        if (settled == 0 && lastSettledPage == 1) {
             val nothingPlaying = !playerUiState.isVisible
             if (nothingPlaying) {
                 when (currentTab) {
@@ -314,31 +312,9 @@ fun VideoStatsRow(
             modifier = Modifier.width(pagerControlsWidth)
         ) { page ->
             when (page) {
-                0 -> {
-                    // Extra controls (share, cast, back)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        IconButton(onClick = {
-                            Toast.makeText(context, "Share - to be implemented", Toast.LENGTH_SHORT)
-                                .show()
-                        }) {
-                            Icon(Icons.Default.Share, contentDescription = "Share")
-                        }
-                        IconButton(onClick = {
-                            Toast.makeText(context, "Cast - to be implemented", Toast.LENGTH_SHORT)
-                                .show()
-                        }) {
-                            Icon(Icons.Default.Cast, contentDescription = "Cast")
-                        }
-                        IconButton(onClick = { onReturnToPlayingCard() }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                        }
-                    }
-                }
 
-                1 -> {
+
+                0 -> {
                     val currentType = playerUiState.currentTypeOfMedia
                     val isAlbumMode = currentType == 1
 
@@ -392,7 +368,7 @@ fun VideoStatsRow(
                     }
                 }
 
-                2 -> {
+                1 -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
