@@ -67,6 +67,7 @@ fun SmartYoutubePlayerHost(
             }
 
             override fun onStateChange(youTubePlayer: YouTubePlayer, state: PlayerConstants.PlayerState) {
+                Log.d("SmartPlayer", "🎬 onStateChange: $state (videoId=$videoId)")
                 if (state == PlayerConstants.PlayerState.ENDED) {
                     Log.d("SmartPlayer", "Video ended, calling next")
                     onVideoEnded()
@@ -83,24 +84,6 @@ fun SmartYoutubePlayerHost(
             lifecycleOwner.lifecycle.removeObserver(youTubePlayerView)
             youTubePlayerView.release()
         }
-    }
-
-    DisposableEffect(youTubePlayerView) {
-        val listener = object : AbstractYouTubePlayerListener() {
-            override fun onReady(youTubePlayer: YouTubePlayer) {
-                Log.d("SmartPlayer", "onReady called")
-                currentPlayer.value = youTubePlayer
-                onPlayerReady(youTubePlayer)
-
-                // Initial capture will be handled by the LaunchedEffect below
-                videoId?.let {
-                    Log.d("SmartPlayer", "Loading video: $it")
-                    youTubePlayer.loadVideo(it, 0f)
-                }
-            }
-        }
-        youTubePlayerView.addYouTubePlayerListener(listener)
-        onDispose { youTubePlayerView.removeYouTubePlayerListener(listener) }
     }
 
     // Capture WebView when the player becomes ready or when isMiniMode changes

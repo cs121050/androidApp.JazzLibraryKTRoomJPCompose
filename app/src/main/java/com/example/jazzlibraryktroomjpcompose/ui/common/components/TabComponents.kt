@@ -54,6 +54,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import com.example.jazzlibraryktroomjpcompose.ui.playlist.PlaylistIcon
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 
 @Composable
 fun TabText(
@@ -120,7 +135,7 @@ fun VideoStatsRow(
     val currentTab by viewModel.currentTab.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val filterState by viewModel.filterState.collectAsState()
-    val isPlayerVisible by viewModel.isPlayerVisible.collectAsState()
+
     val currentFilterPath by viewModel.currentFilterPath.collectAsState()
     val currentFilterPathId by viewModel.currentFilterPathId.collectAsState()
     val currentAlbumId by viewModel.currentAlbumId.collectAsState()
@@ -141,49 +156,13 @@ fun VideoStatsRow(
 
     val canGoPrev = playerSession?.let { it.currentIndex > 0 } ?: false
     val canGoNext = playerSession?.let { it.currentIndex < it.playlist.size - 1 } ?: false
-    val canClose = playerSession?.playlist?.isNotEmpty() == true
 
-    val isVideoPlaying = playerUiState.isVisible && playerUiState.currentVideoId != null
-    val controlsAccessible = isPlayerVisible && isVideoPlaying
-
-    val pagerState = rememberPagerState(
-        initialPage = if (controlsAccessible) 0 else 1,
-        pageCount = { 2 }
-    )
-    val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
-
-    // Type of media: null by default, becomes 0 when (page 0 or 1) are visible
-    var currentTypeOfMedia by remember { mutableStateOf<Int?>(null) }
-
-// --- Pager bookkeeping ----------------------------------------------------
-// Last page the pager settled on, so we can detect a 2 -> 1 transition.
-    var lastSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
-
-// When the pager is moved programmatically (playback started, player closed,
-// playback hidden), we set the target page here. The settled-page effect will
-// consume it and skip the "start playback" branch. This is what prevents the
-// programmatic move in (iii) from triggering the swipe-in effect in (i).
-    var pendingProgrammaticTarget by remember { mutableStateOf<Int?>(null) }
-
-
-// (ii) + (iii): when the player state flips, move the pager programmatically.
-// Mark the move so the settled-page effect knows not to treat it as a swipe.
-    LaunchedEffect(controlsAccessible) {
-        if (controlsAccessible) {
-            // (iii) Playback became accessible: move to page 1, but do not
-            // let this count as a user swipe for the auto-start effect.
-            if (pagerState.currentPage != 0) {
-                pendingProgrammaticTarget = 0
-                pagerState.animateScrollToPage(0)
-            }
-        } else {
-            if (pagerState.currentPage != 1) {
-                pendingProgrammaticTarget = 1
-                pagerState.scrollToPage(1)
-            }
-        }
-    }
+// isPlaying gated on isVisible so a stale isPlaying=true after closePlayer
+// (which doesn't reset it) can never show the Pause icon with no loaded player.
+    val isPlaying = playerUiState.isVisible && playerUiState.isPlaying
+    val canPause  = playerUiState.isVisible && playerUiState.currentVideoId != null
+    val canPlay   = videos.isNotEmpty() || canPause
+    val canClose  = canPause   // Close enabled only when a video is loaded
 
     fun isVideoIndexVisible(index: Int): Boolean {
         return if (index in 0 until videos.size) {
@@ -217,36 +196,6 @@ fun VideoStatsRow(
             }
         }
     }
-
-    // (i) Start playback only when the user swipes from page 2 -> page 1.
-// This effect is keyed on settledPage (not currentPage) so the decision
-// matches the value being read.
-    LaunchedEffect(pagerState.settledPage) {
-        val settled = pagerState.settledPage
-
-        // Consume any pending programmatic move first.
-        if (settled == pendingProgrammaticTarget) {
-            pendingProgrammaticTarget = null
-            lastSettledPage = settled
-            return@LaunchedEffect
-        }
-
-        // A genuine settle. Only fire the auto-start on 2 -> 1.
-        if (settled == 0 && lastSettledPage == 1) {
-            val nothingPlaying = !playerUiState.isVisible
-            if (nothingPlaying) {
-                when (currentTab) {
-                    MainTab.VIDEOS,
-                    MainTab.ARTISTS -> if (videos.isNotEmpty()) loadFirstVideo()
-                    // Albums branch stays commented out as before.
-                    else -> if (videos.isNotEmpty()) loadFirstVideo() // History
-                }
-            }
-        }
-
-        lastSettledPage = settled
-    }
-
 
 
     Row(
@@ -301,106 +250,136 @@ fun VideoStatsRow(
             )
         }
 
-        // Pager area (controls / minimise)
-        // Width = widest page's content. Widest page has 3 IconButtons (48dp each).
-        // Page 0 (Share/Cast/Back) and Page 1 (Prev/Next/Close) both use 3 buttons.
-        // Page 2 (toggle) uses 1 button — it will sit at the right edge of the same slot.
-        val pagerControlsWidth = 180.dp   // the fixed width of the page 0 and 1
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = true,
-            modifier = Modifier.width(pagerControlsWidth)
-        ) { page ->
-            when (page) {
-
-
-                0 -> {
-                    val currentType = playerUiState.currentTypeOfMedia
-                    val isAlbumMode = currentType == 1
-
-                    // Determine if previous/next are possible (reuse your existing logic)
-
-
-                    Row(modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End) {
-                        // Previous button
-                        IconButton(
-                            onClick = {
-                                val shouldStartInMini = when {
-                                    currentTab != MainTab.ARTISTS -> true
-                                    else -> !isActiveCardVisible   // visibility of the active card (original album)
-                                }
-                                playerViewModel.previousVideo(shouldStartInMini)
-                            },
-                            enabled = canGoPrev
-                        ) {
-                            Icon(Icons.Default.SkipPrevious, contentDescription = "Previous")
-                        }
-
-                        // Next button
-                        IconButton(
-                            onClick = {
-                                val shouldStartInMini = when {
-                                    currentTab != MainTab.ARTISTS -> true
-                                    else -> !isActiveCardVisible   // visibility of the active card (original album)
-                                }
-
-                                playerViewModel.nextVideo(shouldStartInMini)
-                                // and similarly for previous
-                            },
-                            enabled = canGoNext
-                        ) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "Next")
-                        }
-
-                        // Close button (unchanged)
-                        IconButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    playerViewModel.closePlayer(viewModel.currentFilterPathId.value)
-                                    currentTypeOfMedia = null
-                                }
-                            },
-                            enabled = canClose
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
-                        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PlayerControlCard(
+                isPlaying  = isPlaying,
+                isExpanded = playerUiState.isVisible,
+                canPlay    = canPlay,
+                canGoPrev  = canGoPrev,
+                canGoNext  = canGoNext,
+                canClose   = canClose,
+                onPlayPause = {
+                    when {
+                        canPause -> playerViewModel.togglePlayPause()
+                        else     -> loadFirstVideo()
                     }
-                }
-
-                1 -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        IconToggleButton(
-                            checked = currentTab == MainTab.PLAYLISTS,
-                            onCheckedChange = { checked ->
-                                if (checked) {
-                                    onTabSelected(MainTab.PLAYLISTS)
-                                } else {
-                                    // Return to whatever tab was active before entering PLAYLISTS.
-                                    onTabSelected(viewModel.tabBeforePlaylists)
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = PlaylistIcon,
-                                contentDescription = if (currentTab == MainTab.PLAYLISTS) {
-                                    "Close playlists"
-                                } else {
-                                    "Open playlists"
-                                },
-                                tint = if (currentTab == MainTab.PLAYLISTS) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
+                },
+                onPrevious = {
+                    val shouldStartInMini = when {
+                        currentTab != MainTab.ARTISTS -> true
+                        else -> !isActiveCardVisible
                     }
+                    playerViewModel.previousVideo(shouldStartInMini)
+                },
+                onNext = {
+                    val shouldStartInMini = when {
+                        currentTab != MainTab.ARTISTS -> true
+                        else -> !isActiveCardVisible
+                    }
+                    playerViewModel.nextVideo(shouldStartInMini)
+                },
+                onClose = { playerViewModel.closePlayer(viewModel.currentFilterPathId.value) }
+            )
+
+            IconToggleButton(
+                checked = currentTab == MainTab.PLAYLISTS,
+                onCheckedChange = { checked ->
+                    if (checked) onTabSelected(MainTab.PLAYLISTS)
+                    else onTabSelected(viewModel.tabBeforePlaylists)
                 }
+            ) {
+                Icon(
+                    imageVector = PlaylistIcon,
+                    contentDescription = if (currentTab == MainTab.PLAYLISTS) "Close playlists"
+                    else "Open playlists",
+                    tint = if (currentTab == MainTab.PLAYLISTS) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
+    }
+}
+
+/**
+ * Compact rounded card holding Play/Pause, Previous, Next, Close.
+ * Card tint matches VideoCard: Card defaults → CardDefaults.cardColors().containerColor.
+ * No dividers: Box+clickable gives the ripple, disabled suppresses ripple + click.
+ */
+@Composable
+private fun PlayerControlCard(
+    isPlaying: Boolean,
+    isExpanded: Boolean,
+    canPlay: Boolean,
+    canGoPrev: Boolean,
+    canGoNext: Boolean,
+    canClose: Boolean,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = CardDefaults.cardColors().containerColor.copy(alpha = 0.45f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Left group: X, <, >. Collapses horizontally when player is closed.
+            // Anchored at End so the Close (X) disappears first, then <, then > —
+            // matching "collapse from left to right". Play stays put on the right.
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandHorizontally(expandFrom = Alignment.End) + fadeIn(),
+                exit  = shrinkHorizontally(shrinkTowards = Alignment.End) + fadeOut()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ControlIcon(Icons.Default.Close,        "Close",    canClose,  onClose)
+                    ControlIcon(Icons.Default.SkipPrevious, "Previous", canGoPrev, onPrevious)
+                    ControlIcon(Icons.Default.SkipNext,     "Next",     canGoNext, onNext)
+                }
+            }
+
+            // Play/Pause always visible — the "collapsed pill" is just this one icon.
+            ControlIcon(
+                icon = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                description = if (isPlaying) "Pause" else "Play",
+                enabled = canPlay,
+                onClick = onPlayPause
+            )
+        }
+    }
+}
+
+/**
+ * Mini-player-style control: 36dp Box, 24dp Icon, 8dp corner clip so the
+ * ripple stays inside a rounded footprint. Disabled: no ripple, no click,
+ * 38% alpha tint (same alpha as MiniPlayerControl in MainScreen.kt).
+ */
+@Composable
+private fun ControlIcon(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
+        )
     }
 }

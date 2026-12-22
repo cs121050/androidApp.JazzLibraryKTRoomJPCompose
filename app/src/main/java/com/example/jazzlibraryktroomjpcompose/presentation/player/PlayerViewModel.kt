@@ -152,6 +152,7 @@
                     playerController.playbackPosition,
                     playerController.videoDuration
                 ) { videoId, isPlaying, position, duration ->
+                    Log.d(TAG, "🎵 controller flow: isPlaying=$isPlaying, videoId=$videoId, pos=$position, dur=$duration")
                     // Update dynamic state
                     _dynamicState.update { it.copy(
                         playbackPosition = position,
@@ -325,6 +326,21 @@
             Log.d(TAG, "🟢 minimizePlayer: setting isInMiniMode = true")
             _uiState.update { it.copy(isInMiniMode = true) }
             _stableState.update { it.copy(isInMiniMode = true) }
+        }
+
+        /**
+         * Flip between playing and paused.
+         * Callers must ensure a video is loaded (canPause == true).
+         * Calling play() with no loaded video suspends on awaitPlayer() forever.
+         */
+        fun togglePlayPause() {
+            if (_uiState.value.isPlaying) {
+                Log.d(TAG, "togglePlayPause: pausing (isPlaying was true)")
+                playerController.pause()
+            } else {
+                Log.d(TAG, "togglePlayPause: resuming (isPlaying was false)")
+                playerController.play()
+            }
         }
 
         fun restoreFullMode() {
