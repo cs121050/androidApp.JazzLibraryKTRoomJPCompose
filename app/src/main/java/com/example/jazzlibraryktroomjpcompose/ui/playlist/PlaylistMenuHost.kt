@@ -288,7 +288,7 @@ private fun MenuPageContent(
             }
             MenuItem("Browse") { onBrowseVideo(page.videoKey); viewModel.dismissMenu() }
             // TODO: report video (no backend yet). Shows a message for now.
-            MenuItem("Report video") { onMessage("Report video: TODO"); viewModel.dismissMenu() }
+            MenuItem("Report video") { onReportVideo(page.videoKey); viewModel.dismissMenu() }
         }
 
         is MenuPage.PlaylistVideoMenu -> ScrollableMenu(WidthMedium) {

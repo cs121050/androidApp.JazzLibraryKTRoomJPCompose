@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.window.Popup
 import kotlinx.coroutines.delay
 
-private enum class ContactOption { GENERAL, FEATURE, BUG }
+private enum class ContactOption { GENERAL, FEATURE, BUG, REPORT }
 
 @Composable
 fun LeftDrawer(
@@ -262,6 +262,11 @@ private fun ContactUsDialog(
                     title = "Bug Report",
                     icon = Icons.Default.BugReport,
                     onClick = { onOptionSelected(ContactOption.BUG) }
+                )
+                DrawerRow(
+                    title = "Report Video",
+                    icon = Icons.Default.Flag,
+                    onClick = { onOptionSelected(ContactOption.REPORT) }
                 )
             }
         }
@@ -704,6 +709,25 @@ private fun sendContactEmail(
             Jazzli version: $versionName
             Device: $deviceInfo
             """.trimIndent()
+
+        ContactOption.REPORT -> "Jazzli Video Report" to
+                """
+        Dear Jazzli,
+
+        I would like to report one or more videos.
+
+        YouTube URL(s) of the video(s) being reported:
+        {Paste the YouTube URLs of the videos you want to report here}
+
+        Reason(s) for the report*:
+        {Explain why you are reporting these videos here}
+
+        * Providing a reason is required for the report to be processed. After we have
+        reviewed your report, we will contact you to discuss the next steps.
+
+        Jazzli version: $versionName
+        Device: $deviceInfo
+        """.trimIndent()
     }
 
     val mailto = "mailto:sarrjazzlibrary@gmail.com" +
@@ -746,15 +770,20 @@ fun sendVideoReportEmail(
     val title = videoTitle?.takeIf { it.isNotBlank() } ?: "Unknown title"
     val link  = videoId?.let { "https://www.youtube.com/watch?v=$it" } ?: "Unknown link"
     val subject = "Jazzli Video Report"
+
     val body = """
         Dear Jazzli,
 
-        I would like to report a problem with this video:
+        I would like to report the following video (you may add additional URLs below):
 
         Video: $title
-        Link: $link
+        YouTube URL: $link
 
-        What is wrong with this video:
+        Reason(s) for the report*:
+        {Explain why you are reporting this video here}
+
+        * Providing a reason is required for the report to be processed. After we have
+        reviewed your report, we will contact you to discuss the next steps.
 
         Jazzli version: $versionName
         Device: $deviceInfo

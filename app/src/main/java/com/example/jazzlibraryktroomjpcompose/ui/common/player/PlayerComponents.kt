@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -36,10 +37,6 @@ private const val PLAYER_CARD_MIN_VISIBLE_FRACTION = 0.2f
 @Composable
 fun FullscreenControlsColumn(
     onClose: () -> Unit,
-    onBack: () -> Unit,
-    onCast: () -> Unit,
-    onShare: () -> Unit,
-    toBrowser: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     canGoPrevious: Boolean,
@@ -76,18 +73,21 @@ fun FullscreenControlsColumn(
     Column(
         modifier = modifier
             .width(36.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        verticalArrangement = Arrangement.SpaceEvenly,
-
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+        .padding(top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Control(Icons.Default.Close, "Close", onClose)
-        Control(Icons.Default.ArrowBack, "Back", onBack)
-        Control(Icons.Default.Cast, "Cast", onCast)
-        Control(Icons.Default.Share, "Share", onShare)
-        Control(Icons.Default.Language, "Internet", toBrowser)
-        Control(Icons.Default.SkipPrevious, "Previous video", onPrevious, enabled = canGoPrevious)
-        Control(Icons.Default.SkipNext, "Next video", onNext, enabled = canGoNext)
+        // Top-right group: Close / Back
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp) ){
+            Control(Icons.Default.Close, "Close", onClose)
+            //Control(Icons.Default.ArrowBack, "Back", onBack)
+        }
+        // Bottom-right group: Previous / Next
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp) ) {
+            Control(Icons.Default.SkipPrevious, "Previous video", onPrevious, enabled = canGoPrevious)
+            Control(Icons.Default.SkipNext, "Next video", onNext, enabled = canGoNext)
+        }
     }
 }
 
