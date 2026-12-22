@@ -202,6 +202,11 @@
         val playerStableState by playerViewModel.stableState.collectAsState()
         val playerSession by playerViewModel.playerSession.collectAsState()
 
+        val videoPlaylistsMap by viewModel.videoPlaylistsMap.collectAsState()
+        val currentVideoPlaylists = playerStableState.activeCardId
+            ?.let { videoPlaylistsMap[it] }
+            ?: emptyList()
+
         val canGoPrevious = playerSession?.let { session ->
             session.playlist.isNotEmpty() && session.currentIndex > 0
         } == true
@@ -1169,6 +1174,18 @@
                                                         description = "Back",
                                                         onClick = { returnToPlayingCard() }
                                                     )
+                                                    if (currentVideoPlaylists.isNotEmpty()) {
+                                                        var miniChipPos by remember { mutableStateOf(Offset.Zero) }
+                                                        PlaylistChipCircular(
+                                                            onClick = {
+                                                                playerStableState.activeCardId?.let { key ->
+                                                                    menuAnchor.offset = miniChipPos
+                                                                    playlistViewModel.openVideoPlaylists(key)
+                                                                }
+                                                            },
+                                                            modifier = Modifier.onGloballyPositioned { miniChipPos = it.positionInRoot() }
+                                                        )
+                                                    }
                                                 }
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp) ) {
                                                     MiniPlayerControl(
@@ -1192,6 +1209,13 @@
                                                 canGoPrevious = canGoPrevious,
                                                 canGoNext = canGoNext,
                                                 onNext = { playerViewModel.nextVideo() },
+                                                hasPlaylists = currentVideoPlaylists.isNotEmpty(),
+                                                onPlaylistClick = { chipPos ->
+                                                    playerStableState.activeCardId?.let { key ->
+                                                        menuAnchor.offset = chipPos
+                                                        playlistViewModel.openVideoPlaylists(key)
+                                                    }
+                                                },
                                                 modifier = Modifier
                                                     .fillMaxHeight()
                                                     .zIndex(10f)
